@@ -1,0 +1,1 @@
+USUARIO ALL=(ALL) NOPASSWD: /usr/local/bin/toggle-battery-limit.sh

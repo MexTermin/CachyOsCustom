@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Open Kitty terminal at the current Nautilus directory when Nautilus is focused.
+Triggered by Hyprland keybind (Super+Shift+T)."""
+
+import subprocess
+import json
+import urllib.parse
+import os
+import re
+
+
+def get_active_window():
+    result = subprocess.run(
+        ["hyprctl", "activewindow", "-j"], capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        return None
+    return json.loads(result.stdout)
+
+
+def get_nautilus_locations():
+    result = subprocess.run(
+        [
+            "gdbus",
+            "call",
+            "--session",
+            "--dest",
+            "org.freedesktop.FileManager1",
+            "--object-path",
+            "/org/freedesktop/FileManager1",
+            "--method",
+            "org.freedesktop.DBus.Properties.Get",
+            "org.freedesktop.FileManager1",
+            "OpenWindowsWithLocations",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def parse_uris(output):
+    return re.findall(r"file://[^']+", output)
+
+
+def uri_to_path(uri):
+    if uri.startswith("file://"):
+        return urllib.parse.unquote(uri[7:])
+    return uri
+
+
+def main():
+    window = get_active_window()
+    if not window:
+        return
+
+    wm_class = window.get("class", "")
+    if wm_class != "org.gnome.Nautilus":
+        subprocess.run(["kitty", "--directory", os.path.expanduser("~")])
+        return
+
+    title = window.get("title", "")
+    locations_output = get_nautilus_locations()
+    if not locations_output:
+        subprocess.run(["kitty", "--directory", os.path.expanduser("~")])
+        return
+
+    uris = parse_uris(locations_output)
+    if not uris:
+        subprocess.run(["kitty", "--directory", os.path.expanduser("~")])
+        return
+
+    selected_uri = None
+    for uri in uris:
+        folder = uri.rstrip("/").split("/")[-1]
+        if folder == title:
+            selected_uri = uri
+            break
+
+    if not selected_uri:
+        selected_uri = uris[0]
+
+    path = uri_to_path(selected_uri)
+    if os.path.isdir(path):
+        subprocess.Popen(["kitty", "--directory", path])
+    else:
+        subprocess.Popen(["kitty", "--directory", os.path.expanduser("~")])
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,21 @@
+default-timeout=8000
+ignore-timeout=1
+
+font=Hack 11
+background-color=#1F0E6BF2
+text-color=#D0D4E8
+border-color=#FFFFFF14
+border-radius=10
+margin=4,10,4,10
+padding=12
+
+[urgency=critical]
+default-timeout=0
+
+# Solo blueman (p. ej. "Bluetooth Authentication" o "Pairing request": Confirm / Deny):
+# blueman no define acción por defecto, así que el clic no haría nada. Aquí el clic abre un
+# menú para elegir; al elegir se cierra (blueman no la cierra solo) y no caduca mientras espera.
+# El resto (Slack, Claude Code/kitty...) conserva el comportamiento normal de mako.
+[app-name=blueman actionable=true]
+default-timeout=0
+on-button-left=exec makoctl menu -n "$id" -- fuzzel --dmenu --prompt "Opción: " && makoctl dismiss -n "$id"

@@ -1,0 +1,10 @@
+arch-sense
+aylurs-gtk-shell-git
+espanso-wayland-bin
+libastal-4-git
+libastal-git
+libastal-io-git
+postman-bin
+slack-desktop
+visual-studio-code-bin
+zoom

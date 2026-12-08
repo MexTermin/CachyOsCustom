@@ -1,0 +1,70 @@
+/* ============================================================
+   CALENDARIO (features/calendar.ts)
+   ============================================================ */
+
+.cal-header {
+  padding: 6px 10px 10px 10px;
+}
+
+.cal-nav-btn {
+  color: @text_strong;
+  font-size: 16px;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+.cal-nav-btn:hover {
+  background-color: alpha(white, 0.15);
+}
+
+.cal-header-label {
+  color: @text_strong;
+  font-size: 13px;
+  font-weight: bold;
+  text-shadow: none;
+}
+
+.cal-day-name-cell {
+  padding: 2px;
+  border: 1px solid @hover;
+}
+
+.cal-day-name {
+  color: alpha(@text, 0.65);
+  font-size: 11px;
+  padding: 4px 2px;
+  text-shadow: none;
+}
+
+.cal-cell {
+  border: 1px solid @hover;
+}
+
+.cal-cell button {
+  background: transparent;
+  border: none;
+  min-width: 38px;
+  min-height: 32px;
+}
+
+.cal-cell button:hover {
+  background: @hover;
+  border-radius: 4px;
+}
+
+.cal-day {
+  color: @text;
+  font-size: 13px;
+  padding: 6px 0;
+  text-shadow: none;
+}
+
+.cal-today {
+  background: alpha(white, 0.08);
+  border-radius: 4px;
+}
+
+.cal-selected {
+  background: alpha(white, 0.2);
+  border-radius: 4px;
+}

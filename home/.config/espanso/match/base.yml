@@ -1,0 +1,43 @@
+matches:
+  # ñ / Ñ
+  - trigger: "n''"
+    replace: "ñ"
+  - trigger: "N''"
+    replace: "Ñ"
+  # vocales con tilde (minúsculas)
+  - trigger: "a''"
+    replace: "á"
+  - trigger: "e''"
+    replace: "é"
+  - trigger: "i''"
+    replace: "í"
+  - trigger: "o''"
+    replace: "ó"
+  - trigger: "u''"
+    replace: "ú"
+
+  # vocales con tilde (mayúsculas)
+  - trigger: "A''"
+    replace: "Á"
+  - trigger: "E''"
+    replace: "É"
+  - trigger: "I''"
+    replace: "Í"
+  - trigger: "O''"
+    replace: "Ó"
+  - trigger: "U''"
+    replace: "Ú"
+
+  # diéresis
+  - trigger: "u\"\""
+    replace: "ü"
+  - trigger: "U\"\""
+    replace: "Ü"
+
+  # signos de apertura
+  - trigger: "?''"
+    replace: "¿"
+  - trigger: "!''"
+    replace: "¡"
+
+

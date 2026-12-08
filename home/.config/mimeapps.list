@@ -1,0 +1,15 @@
+[Default Applications]
+image/jpeg=org.gnome.Loupe.desktop;
+image/png=org.gnome.Loupe.desktop;
+image/webp=org.gnome.Loupe.desktop;
+image/gif=org.gnome.Loupe.desktop;
+image/svg+xml=org.gnome.Loupe.desktop;
+inode/directory=org.gnome.Nautilus.desktop
+x-scheme-handler/slack=slack.desktop
+x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+x-scheme-handler/postman=Postman.desktop
+video/mp4=vlc.desktop
+
+[Added Associations]
+video/mp4=vlc.desktop;
+video/matroska=vlc.desktop;

@@ -1,0 +1,26 @@
+/* ============================================================
+   BOTÓN ✕ DE LA VENTANA ACTIVA (features/close-button.ts)
+   ============================================================ */
+
+.win-close-btn {
+  background-color: rgba(31, 14, 107, 0.45);
+  background-image: none;
+  border: none;
+  border-radius: 999px;
+  padding: 0;
+  min-width: 20px;
+  min-height: 20px;
+  box-shadow: none;
+}
+
+.win-close-btn:hover {
+  background-color: rgba(80, 20, 20, 0.65);
+  background-image: none;
+}
+
+.win-close-btn label {
+  color: @text;
+  font-size: 9px;
+  font-weight: bold;
+  text-shadow: none;
+}

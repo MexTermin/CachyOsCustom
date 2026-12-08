@@ -1,0 +1,124 @@
+/* ============================================================
+   BARRA (bar/)
+   ============================================================ */
+
+.bar {
+  background-color: @surface;
+  color: @text;
+  font-family: "Hack, FontAwesome5Free, FontAwesome5Brands";
+  font-size: 12px;
+  min-height: 24px;
+  border-bottom: 1px solid @surface_border;
+}
+
+.bar label {
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+.bar button {
+  border: none;
+  box-shadow: none;
+  outline: none;
+  background-image: none;
+  background-color: transparent;
+}
+
+.bar button:focus {
+  outline: 2px solid @focus_ring;
+}
+
+/* Botón "Menu" (launcher) */
+.menu-btn {
+  padding: 0 6px;
+  color: @text;
+  font-size: 12px;
+}
+
+.menu-btn:hover {
+  background-color: alpha(white, 0.08);
+}
+
+/* Workspaces */
+.workspace-btn {
+  padding: 0 6px;
+  margin: 0;
+  border-radius: 2px;
+  color: rgba(185, 242, 187, 0.6);
+}
+
+.workspace-btn:hover {
+  background-color: @hover;
+  color: rgba(102, 181, 100, 0.6);
+}
+
+.workspace-btn.active {
+  color: @text_strong;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.workspace-btn.empty {
+  color: rgba(224, 69, 69, 0.29);
+}
+
+.separator {
+  color: alpha(@text, 0.3);
+  padding: 0 4px;
+}
+
+/* Fecha / reloj (centro) */
+.date {
+  color: @text;
+  padding: 0 6px;
+}
+
+.date-btn {
+  color: @text;
+  padding: 0;
+}
+
+.date-btn:hover {
+  background-color: @hover;
+}
+
+/* Iconos del sistema (derecha) */
+.sys-icon {
+  padding: 0 6px;
+  color: @text;
+  font-size: 13px;
+}
+
+.sys-icon:hover {
+  background-color: @hover;
+}
+
+.sys-icon box {
+  border: none;
+  background: transparent;
+}
+
+.sys-icon label {
+  padding: 0;
+}
+
+.sys-icon box label:first-child {
+  margin-right: 2px;
+}
+
+.battery-percent {
+  font-size: 8px;
+  margin-top: 3px;
+}
+
+/* Perfil de energía: color por modo */
+.sys-icon.power-profile.power-saver {
+  color: @warning;
+}
+
+.sys-icon.power-profile.balanced {
+  color: @success;
+}
+
+.sys-icon.power-profile.performance {
+  color: @danger;
+}

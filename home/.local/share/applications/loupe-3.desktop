@@ -1,0 +1,6 @@
+[Desktop Entry]
+Exec=/usr/bin/loupe
+MimeType=image/png;
+Name=loupe
+NoDisplay=true
+Type=Application

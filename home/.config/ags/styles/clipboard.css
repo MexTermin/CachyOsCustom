@@ -1,0 +1,124 @@
+/* ============================================================
+   MODAL INSERTAR: CLIPBOARD / EMOJI / GIF (features/clipboard/)
+   ============================================================ */
+
+/* Historial */
+.clip-section-header {
+  color: alpha(@text, 0.5);
+  font-size: 11px;
+  margin: 4px 0 2px 8px;
+}
+
+.clip-separator {
+  margin: 6px 8px 4px 8px;
+  color: alpha(white, 0.04);
+}
+
+.clip-row {
+  border-radius: 6px;
+}
+
+.clip-row:hover {
+  background-color: @hover;
+}
+
+.clip-selected {
+  background-color: alpha(white, 0.12);
+}
+
+.clip-copy-btn,
+.clip-copy-btn:hover {
+  background: transparent;
+  padding: 0;
+}
+
+.clip-preview {
+  color: @text;
+  font-size: 13px;
+  padding: 8px 12px;
+  text-shadow: none;
+}
+
+.clip-pin-btn,
+.clip-del-btn,
+.clip-wipe-btn {
+  border-radius: 4px;
+}
+
+.clip-pin-btn {
+  color: @text_faint;
+  font-size: 14px;
+  padding: 6px 8px;
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.clip-pin-btn:hover {
+  background-color: alpha(white, 0.08);
+  color: alpha(@text, 0.7);
+}
+
+.clip-pinned {
+  color: @warning;
+}
+
+.clip-pinned:hover {
+  color: #f0d060;
+}
+
+.clip-del-btn {
+  color: alpha(@text, 0.4);
+  font-size: 14px;
+  padding: 6px 10px;
+}
+
+.clip-del-btn:hover {
+  background-color: alpha(@danger, 0.3);
+  color: @danger;
+}
+
+.clip-wipe-btn {
+  color: alpha(@text, 0.5);
+  font-size: 12px;
+  padding: 6px 14px;
+}
+
+.clip-wipe-btn:hover {
+  background-color: alpha(@danger, 0.2);
+  color: @danger;
+}
+
+/* Emoji */
+.emoji-grid {
+  padding: 0 4px;
+}
+
+.emoji-btn {
+  padding: 4px;
+  border-radius: 8px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.emoji-btn:hover {
+  background-color: alpha(white, 0.08);
+}
+
+.emoji-label {
+  font-size: 24px;
+  text-shadow: none;
+}
+
+/* GIF */
+.gif-btn {
+  padding: 6px;
+  border-radius: 8px;
+}
+
+.gif-btn:hover {
+  background-color: alpha(white, 0.08);
+}
+
+.gif-btn image {
+  border-radius: 6px;
+}

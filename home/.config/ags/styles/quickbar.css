@@ -1,0 +1,18 @@
+/* ============================================================
+   BARRA RÁPIDA (features/quickbar/)
+   ============================================================ */
+
+.quickbar {
+  padding: 12px;
+}
+
+.quickbar .search-entry {
+  font-size: 16px;
+}
+
+.quickbar-result {
+  color: @text;
+  font-size: 14px;
+  padding: 4px 14px 2px 14px;
+  text-shadow: none;
+}

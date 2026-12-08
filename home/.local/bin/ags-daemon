@@ -1,0 +1,38 @@
+#!/bin/bash
+# AGS daemon - auto-reinicia AGS si muere y maneja suspend/resume
+# Solo una instancia a la vez (PID file en /tmp/ags-daemon.pid)
+
+PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/ags-daemon.pid"
+SUSPEND_FLAG="/tmp/ags-sleeping"
+
+# Evitar multiples instancias
+if [ -f "$PIDFILE" ]; then
+    OLD_PID=$(cat "$PIDFILE")
+    if kill -0 "$OLD_PID" 2>/dev/null; then
+        exit 0
+    fi
+fi
+echo $$ > "$PIDFILE"
+
+cleanup() {
+    rm -f "$PIDFILE"
+    exit 0
+}
+trap cleanup EXIT SIGTERM SIGINT
+
+while true; do
+    # Esperar si el sistema esta suspendido/resumiendo
+    was_suspended=0
+    while [ -f "$SUSPEND_FLAG" ]; do
+        was_suspended=1
+        sleep 1
+    done
+
+    if [ "$was_suspended" -eq 1 ]; then
+        # Dar tiempo a Hyprland de re-inicializar los monitores tras el resume
+        sleep 3
+    fi
+
+    ags run -g 3 >/dev/null 2>&1
+    sleep 1
+done

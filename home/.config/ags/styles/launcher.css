@@ -1,0 +1,76 @@
+/* ============================================================
+   LAUNCHER (features/launcher/)
+   ============================================================ */
+
+.launcher-popup {
+  min-width: 560px;
+  min-height: 400px;
+  padding: 12px;
+}
+
+.launcher-popup .search-entry {
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.launcher-popup .section-title {
+  padding: 4px 6px;
+}
+
+/* "Todas" lleva la línea separadora encima */
+.launcher-popup .section-title.launcher-all-title {
+  border-top: 1px solid alpha(white, 0.25);
+  margin-top: 6px;
+  padding-top: 8px;
+}
+
+.launcher-grid {
+  background: transparent;
+  padding: 2px;
+}
+
+.launcher-grid * {
+  border: none;
+  outline: none;
+}
+
+.launcher-grid :selected {
+  background-color: @selected;
+  border-radius: 6px;
+}
+
+.launcher-grid :selected .launcher-item {
+  background: transparent;
+}
+
+.launcher-item {
+  padding: 8px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: @text;
+  min-width: 110px;
+  min-height: 92px;
+}
+
+.launcher-item:hover,
+.launcher-item:focus {
+  background-color: @hover_strong;
+  outline: none;
+}
+
+.launcher-item label {
+  font-size: 12px;
+  text-shadow: none;
+}
+
+.launcher-icon {
+  font-size: 42px;
+  margin-bottom: 4px;
+}
+
+/* Chincheta de las apps fijadas */
+.launcher-pin {
+  font-size: 12px;
+  color: alpha(@text, 0.8);
+}

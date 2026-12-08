@@ -1,0 +1,3 @@
+acpi_call-dkms
+acer-wmi-battery-dkms-git
+nbfc-linux

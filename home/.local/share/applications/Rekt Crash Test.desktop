@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Rekt: Crash Test 
+Comment=Play this game on Steam
+Exec=steam steam://rungameid/1367530
+Icon=steam_icon_1367530
+Terminal=false
+Type=Application
+Categories=Game;

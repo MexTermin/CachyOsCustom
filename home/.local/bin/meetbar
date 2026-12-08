@@ -1,0 +1,21 @@
+#!/bin/bash
+# meetbar — oculta/muestra la barra "compartiendo pantalla" de Chromium/Brave.
+# El botón "Hide" de Chromium está roto en Wayland: esto mueve la ventana a un
+# workspace especial oculto y de vuelta (tecla: Super+Shift+H).
+HIDDEN="special:hidden"
+STATE="/tmp/meetbar-home"
+
+addr=$(hyprctl clients -j | jq -r '.[] | select(.title | test("sharing your screen|compartiendo.*pantalla"; "i")) | .address' | head -1)
+[ -z "$addr" ] && { echo "no screen-share bar found"; exit 0; }
+
+ws=$(hyprctl clients -j | jq -r --arg a "$addr" '.[] | select(.address == $a) | .workspace.name')
+
+if [ "$ws" = "$HIDDEN" ]; then
+    home=$(cat "$STATE" 2>/dev/null)
+    [ -z "$home" ] && home=$(hyprctl activeworkspace -j | jq -r '.name')
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$home\", follow = false, window = \"address:$addr\" })"
+    rm -f "$STATE"
+else
+    echo "$ws" > "$STATE"
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$HIDDEN\", follow = false, window = \"address:$addr\" })"
+fi
