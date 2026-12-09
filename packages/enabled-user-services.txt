@@ -5,5 +5,5 @@ p11-kit-server.socket
 pipewire-pulse.socket
 pipewire.socket
 espanso.service
-opensnitch-ags-bridge.service
-opensnitch-ags-ui.service
+snitchcentinel-bridge.service
+snitchcentinel.service

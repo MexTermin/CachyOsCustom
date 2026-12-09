@@ -1,13 +1,13 @@
 [Unit]
-Description=opensnitch-ags: interfaz de OpenSnitch (instancia propia de AGS)
+Description=SnitchCentinel: interfaz de OpenSnitch (instancia propia de AGS)
 PartOf=graphical-session.target
-After=graphical-session.target opensnitch-ags-bridge.service
-Wants=opensnitch-ags-bridge.service
+After=graphical-session.target snitchcentinel-bridge.service
+Wants=snitchcentinel-bridge.service
 
 [Service]
 # app compilada por install.sh (ags bundle): archivo propio, no el /run/user/<uid>/ags.js compartido de "ags run"
 Environment=LD_PRELOAD=
-ExecStart=/usr/bin/env gjs -m %h/.local/share/opensnitch-ags/opensnitch-ags.js
+ExecStart=/usr/bin/env gjs -m %h/.local/share/snitchcentinel/snitchcentinel.js
 # always: si algo cierra AGS (p. ej. un script de suspensión que hace "pkill ags") vuelve a arrancar solo
 Restart=always
 RestartSec=3

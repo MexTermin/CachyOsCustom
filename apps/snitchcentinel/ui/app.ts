@@ -5,8 +5,8 @@ import { startFirewallWatcher } from "./firewall/bridge"
 import { startFirewallPrompts } from "./firewall/prompt"
 import { THEMES, buildCss } from "./styles"
 
-// tema elegido: `ags request -i opensnitch-ags theme <id>` lo cambia y lo guarda aquí
-const THEME_FILE = `${GLib.get_user_state_dir()}/opensnitch-ags/theme`
+// tema elegido: `ags request -i snitchcentinel theme <id>` lo cambia y lo guarda aquí
+const THEME_FILE = `${GLib.get_user_state_dir()}/snitchcentinel/theme`
 
 function savedTheme(): string {
     try {
@@ -26,10 +26,10 @@ function setTheme(id: string): string {
 }
 
 /**
- * opensnitch-ags: interfaz de OpenSnitch hecha con AGS (ver ../README.md).
+ * snitchcentinel: interfaz de OpenSnitch hecha con AGS (ver ../README.md).
  * Corre como instancia propia, separada de cualquier otra configuración de AGS:
- *   ags request -i opensnitch-ags toggle        (open / close)
- *   ags request -i opensnitch-ags theme negro   (violeta / negro / blanco: styles/themes/)
+ *   ags request -i snitchcentinel toggle        (open / close)
+ *   ags request -i snitchcentinel theme negro   (violeta / negro / blanco: styles/themes/)
  */
 const REQUESTS: Record<string, () => void> = {
     toggle: toggleFirewall,
@@ -38,12 +38,14 @@ const REQUESTS: Record<string, () => void> = {
 }
 
 App.start({
-    instanceName: "opensnitch-ags",
+    instanceName: "snitchcentinel",
     css: buildCss(savedTheme()),
     gtkTheme: "Adwaita-dark",
     iconTheme: "Adwaita",
 
     main() {
+        // identificador de la ventana para el compositor (clase / app_id); si no, se llamaría "gjs"
+        GLib.set_prgname("snitchcentinel")
         startFirewallPrompts()
         startFirewallWatcher()
     },

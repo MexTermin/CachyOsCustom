@@ -1,20 +1,20 @@
 #!/bin/bash
-# Instala opensnitch-ags para el usuario actual (sin sudo). Uso:
+# Instala snitchcentinel para el usuario actual (sin sudo). Uso:
 #   ./install.sh              instala o actualiza, y arranca los servicios
 #   ./install.sh --uninstall  lo quita (las reglas de OpenSnitch se quedan: son del demonio)
 set -e
 SRC="$(cd "$(dirname "$0")" && pwd)"
 BIN="$HOME/.local/bin"
-SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opensnitch-ags"
+SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/snitchcentinel"
 UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-SERVICES=(opensnitch-ags-bridge.service opensnitch-ags-ui.service)
+SERVICES=(snitchcentinel-bridge.service snitchcentinel.service)
 
 if [ "$1" = "--uninstall" ]; then
     systemctl --user disable --now "${SERVICES[@]}" 2>/dev/null || true
-    rm -f "$BIN/opensnitch-ags-bridge" "${SERVICES[@]/#/$UNITS/}"
+    rm -f "$BIN/snitchcentinel-bridge" "${SERVICES[@]/#/$UNITS/}"
     rm -rf "$SHARE"
     systemctl --user daemon-reload
-    echo "opensnitch-ags desinstalado."
+    echo "snitchcentinel desinstalado."
     exit 0
 fi
 
@@ -25,7 +25,7 @@ if [ ${#missing[@]} -gt 0 ]; then
     printf 'Falta instalar:\n'; printf '  - %s\n' "${missing[@]}"; exit 1
 fi
 
-install -Dm755 "$SRC/bridge/opensnitch-ags-bridge" "$BIN/opensnitch-ags-bridge"
+install -Dm755 "$SRC/bridge/snitchcentinel-bridge" "$BIN/snitchcentinel-bridge"
 # La interfaz se compila a un solo archivo propio. Con "ags run" todas las instancias de AGS compilan a
 # /run/user/<uid>/ags.js: si otra configuración de AGS arranca a la vez, esta podría cargar el código de la otra.
 mkdir -p "$SHARE"
@@ -34,15 +34,15 @@ rm -rf "$SHARE/ui"  # instalaciones anteriores copiaban el código fuente
 # una vez, a un archivo propio, y el servicio lo ejecuta con gjs.
 bundle="$(mktemp)"
 ags bundle "$SRC/ui/app.ts" "$bundle" -g 3 >/dev/null
-sed -n '/<<EOF/,/^EOF$/p' "$bundle" | sed '1d;$d' | base64 --decode > "$SHARE/opensnitch-ags.js"
-rm -f "$bundle" "$SHARE/opensnitch-ags"
-[ -s "$SHARE/opensnitch-ags.js" ] || { echo "Error: no se pudo compilar la interfaz con ags bundle"; exit 1; }
+sed -n '/<<EOF/,/^EOF$/p' "$bundle" | sed '1d;$d' | base64 --decode > "$SHARE/snitchcentinel.js"
+rm -f "$bundle" "$SHARE/snitchcentinel"
+[ -s "$SHARE/snitchcentinel.js" ] || { echo "Error: no se pudo compilar la interfaz con ags bundle"; exit 1; }
 for unit in "${SERVICES[@]}"; do install -Dm644 "$SRC/systemd/$unit" "$UNITS/$unit"; done
 systemctl --user daemon-reload
 systemctl --user enable "${SERVICES[@]}"
 systemctl --user restart "${SERVICES[@]}"
 
-echo "opensnitch-ags instalado."
+echo "snitchcentinel instalado."
 systemctl is-active --quiet opensnitchd || echo "AVISO: opensnitchd no está activo: sudo systemctl enable --now opensnitchd"
 pgrep -f "bin/opensnitch-ui" >/dev/null && echo "AVISO: cierra opensnitch-ui: compite por el mismo socket que el puente"
-echo "Abre la interfaz con: ags request -i opensnitch-ags toggle  (asígnalo a un atajo de teclado)"
+echo "Abre la interfaz con: ags request -i snitchcentinel toggle  (asígnalo a un atajo de teclado)"

@@ -55,10 +55,10 @@ if command -v espanso >/dev/null; then
     espanso service register || true
 fi
 
-# opensnitch-ags: interfaz propia de OpenSnitch (Super + N). Es una app aparte en apps/, con su propio instalador
+# SnitchCentinel: interfaz propia de OpenSnitch (Super + N). Es una app aparte en apps/, con su propio instalador
 # (copia a ~/.local y arranca sus servicios de usuario). El demonio opensnitchd hay que activarlo a mano (ver docs/08).
-echo "Instalando opensnitch-ags..."
-bash "$BASE/apps/opensnitch-ags/install.sh" || echo "AVISO: no se pudo instalar opensnitch-ags, revisa el mensaje de arriba"
+echo "Instalando SnitchCentinel..."
+bash "$BASE/apps/snitchcentinel/install.sh" || echo "AVISO: no se pudo instalar SnitchCentinel, revisa el mensaje de arriba"
 
 # 3. Sistema: tema del login (SDDM, mismo estilo que hyprlock), sin autologin, y hook de suspensión
 echo ""

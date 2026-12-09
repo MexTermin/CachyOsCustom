@@ -33,9 +33,9 @@ Registrados en `packages/enabled-user-services.txt`:
 - `espanso` (expansor de texto: tildes y ñ con teclado US; config en `home/.config/espanso/`).
   Lo registra `restore.sh` con `espanso service register`
 - `xdg-user-dirs`
-- `opensnitch-ags-bridge` y `opensnitch-ags-ui` (interfaz de OpenSnitch, `Super + N`): los instala
-  `apps/opensnitch-ags/install.sh`, que llama `restore.sh`. Necesitan también el servicio de sistema
-  `opensnitchd` (`sudo systemctl enable --now opensnitchd`). Ver [apps/opensnitch-ags](../apps/opensnitch-ags/README.md)
+- `snitchcentinel-bridge` y `snitchcentinel` (interfaz de OpenSnitch, `Super + N`): los instala
+  `apps/snitchcentinel/install.sh`, que llama `restore.sh`. Necesitan también el servicio de sistema
+  `opensnitchd` (`sudo systemctl enable --now opensnitchd`). Ver [apps/snitchcentinel](../apps/snitchcentinel/README.md)
 - `gnome-keyring-daemon.socket`, `p11-kit-server.socket`
 
 `hyprpaper` (fondo) no es un servicio: lo arranca Hyprland en el autostart de `hyprland.lua`.

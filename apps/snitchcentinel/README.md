@@ -1,9 +1,10 @@
-# opensnitch-ags
+# SnitchCentinel
 
 Interfaz para [OpenSnitch](https://github.com/evilsocket/opensnitch) (firewall de aplicaciones para Linux)
 hecha con [AGS](https://github.com/Aylur/ags). Reemplaza a `opensnitch-ui`: ves qué programas se conectan a
 internet, das o quitas permiso a cada uno, gestionas las reglas y respondes a los avisos de "este programa
-quiere conectarse", todo con un modal que se abre con un atajo de teclado.
+quiere conectarse". La ventana principal es una ventana normal (se maximiza, se mueve de workspace o se pone en
+mosaico como cualquier app) que se abre y se oculta con un atajo de teclado; el aviso es una capa flotante.
 
 Es independiente: tiene su propia instancia de AGS, sus propios estilos y no depende de ninguna otra
 configuración. Se puede copiar esta carpeta a otro equipo o a su propio repositorio tal cual.
@@ -28,24 +29,30 @@ configuración. Se puede copiar esta carpeta a otro equipo o a su propio reposit
   Una respuesta que dura más de "una vez" responde también a los avisos pendientes que cubre.
 - **Estadísticas**: totales del periodo (conexiones, permitidas, bloqueadas, reglas, tiempo activo) y ranking por
   dominio, app, puerto, IP, usuario, regla o protocolo. Al pulsar una fila se ven esas conexiones.
+- **Ajustes**: de esta interfaz (tiempo para responder un aviso, qué hacer si no respondes, duración por defecto,
+  días de historial; se guardan en `~/.config/snitchcentinel/config.json`) y del demonio (acción cuando no hay
+  interfaz conectada, conexiones sin proceso conocido, comprobación de hash, método de monitorización, firewall,
+  nivel de log). El demonio guarda su configuración entera en `/etc/opensnitchd/default-config.json`, así que
+  el puente solo deja cambiar esas opciones y reenvía el resto intacto (nunca el socket, el log ni la ruta de
+  reglas).
 - **Protección**: interruptor para pausar y reanudar la vigilancia.
 
-Teclas en el modal: `Tab` / `Shift+Tab` cambian de pestaña, `Ctrl+N` crea una regla, `Esc` cierra.
+Teclas en la ventana: `Tab` / `Shift+Tab` cambian de pestaña (Conexiones, Apps, Reglas, Estadísticas, Ajustes), `Ctrl+N` crea una regla, `Esc` cierra.
 
 ## Cómo funciona
 
 ```
-opensnitchd (root) ──gRPC /tmp/osui.sock──▶ opensnitch-ags-bridge (tu usuario, Python)
+opensnitchd (root) ──gRPC /tmp/osui.sock──▶ snitchcentinel-bridge (tu usuario, Python)
                                                │ state.json   ▲ cmd.sock
                                                ▼              │
-                                         interfaz AGS (instancia "opensnitch-ags")
+                                         interfaz AGS (instancia "snitchcentinel")
 ```
 
-- `opensnitchd` busca "su interfaz" en `/tmp/osui.sock`. El **puente** (`bridge/opensnitch-ags-bridge`) hace
+- `opensnitchd` busca "su interfaz" en `/tmp/osui.sock`. El **puente** (`bridge/snitchcentinel-bridge`) hace
   ese papel: recibe las conexiones, responde a las preguntas y manda las órdenes (cambiar reglas, pausar).
-- El puente escribe el estado en `$XDG_RUNTIME_DIR/opensnitch-ags/state.json` y recibe órdenes por
-  `$XDG_RUNTIME_DIR/opensnitch-ags/cmd.sock` (solo accesible para tu usuario).
-- El historial va en `~/.local/state/opensnitch-ags/history.db` (SQLite, solo legible por tu usuario: contiene
+- El puente escribe el estado en `$XDG_RUNTIME_DIR/snitchcentinel/state.json` y recibe órdenes por
+  `$XDG_RUNTIME_DIR/snitchcentinel/cmd.sock` (solo accesible para tu usuario).
+- El historial va en `~/.local/state/snitchcentinel/history.db` (SQLite, solo legible por tu usuario: contiene
   los dominios que visitas). Se borra lo de más de 30 días; "Borrar historial" lo vacía.
 - Las reglas las guarda el propio demonio en `/etc/opensnitchd/rules/`: la interfaz no necesita sudo. El
   puente valida cada regla antes de pasarla (el demonio usa el nombre como nombre de archivo, como root).
@@ -70,25 +77,27 @@ Instala:
 
 | Qué | Dónde |
 |---|---|
-| Puente | `~/.local/bin/opensnitch-ags-bridge` |
-| Interfaz (compilada con `ags bundle`) | `~/.local/share/opensnitch-ags/opensnitch-ags.js` |
-| Servicios | `~/.config/systemd/user/opensnitch-ags-{bridge,ui}.service` |
+| Puente | `~/.local/bin/snitchcentinel-bridge` |
+| Interfaz (compilada con `ags bundle`) | `~/.local/share/snitchcentinel/snitchcentinel.js` |
+| Servicios | `~/.config/systemd/user/snitchcentinel-{bridge,ui}.service` |
 
-Luego asigna un atajo que ejecute `ags request -i opensnitch-ags toggle` (también `open` y `close`). Por
+Luego asigna un atajo que ejecute `ags request -i snitchcentinel toggle` (también `open` y `close`): abre la
+ventana o la trae al frente, y si ya está al frente la oculta. Cerrarla solo la oculta (reabrir es instantáneo).
+La ventana tiene la clase / app_id `snitchcentinel`, por si quieres reglas propias (flotante, tamaño…). Por
 ejemplo, en Hyprland (`hyprland.lua`):
 
 ```lua
-hl.bind("SUPER + N", hl.dsp.exec_cmd("ags request -i opensnitch-ags toggle"))
--- blur detrás del modal y del aviso (namespaces de sus capas)
-hl.layer_rule({ name = "opensnitch-ags-blur", match = { namespace = "^(firewall|firewall-prompt)$" }, blur = true })
+hl.bind("SUPER + N", hl.dsp.exec_cmd("ags request -i snitchcentinel toggle"))
+-- blur detrás del aviso (namespace de su capa); la ventana principal ya recibe el blur de las ventanas
+hl.layer_rule({ name = "snitchcentinel-blur", match = { namespace = "^snitchcentinel-prompt$" }, blur = true })
 ```
 
-En Sway: `bindsym $mod+n exec ags request -i opensnitch-ags toggle`.
+En Sway: `bindsym $mod+n exec ags request -i snitchcentinel toggle`.
 
 ## Temas y personalizar
 
 Trae tres temas, `violeta`, `negro` y `blanco` (`ui/styles/themes/`). Se cambia con
-`ags request -i opensnitch-ags theme <id>` y la elección se guarda en `~/.local/state/opensnitch-ags/theme`
+`ags request -i snitchcentinel theme <id>` y la elección se guarda en `~/.local/state/snitchcentinel/theme`
 (así otro programa, como el botón de temas de tu barra, puede mantenerla sincronizada).
 
 Cada tema define solo una paleta base (mismos nombres de variable en todos); `ui/styles/theme.css` deriva el
@@ -98,10 +107,10 @@ cambia los valores y añádelo a `THEMES` en `ui/styles/index.ts`. Tras cambiar 
 ## Problemas
 
 ```bash
-systemctl --user status opensnitch-ags-bridge opensnitch-ags-ui
-journalctl --user -u opensnitch-ags-bridge -f     # puente: conexión con el demonio, órdenes rechazadas
-journalctl --user -u opensnitch-ags-ui -f         # interfaz
+systemctl --user status snitchcentinel-bridge snitchcentinel
+journalctl --user -u snitchcentinel-bridge -f     # puente: conexión con el demonio, órdenes rechazadas
+journalctl --user -u snitchcentinel -f         # interfaz
 ```
 
-- "Puente detenido" en el modal: `systemctl --user start opensnitch-ags-bridge`.
+- "Puente detenido" en la ventana: `systemctl --user start snitchcentinel-bridge`.
 - "opensnitchd desconectado": `sudo systemctl start opensnitchd`, o hay otra interfaz ocupando el socket.

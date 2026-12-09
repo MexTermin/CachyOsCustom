@@ -4,8 +4,8 @@
 El demonio de OpenSnitch se conecta por gRPC a "su interfaz" en /tmp/osui.sock: le manda las
 conexiones (Ping), le pregunta qué hacer con las apps sin regla (AskRule) y recibe órdenes
 (Notifications). Este programa hace de esa interfaz y lo traduce para AGS:
-  - Estado  → $XDG_RUNTIME_DIR/opensnitch-ags/state.json (AGS lo vigila y redibuja).
-  - Órdenes ← $XDG_RUNTIME_DIR/opensnitch-ags/cmd.sock (una línea JSON por conexión).
+  - Estado  → $XDG_RUNTIME_DIR/snitchcentinel/state.json (AGS lo vigila y redibuja).
+  - Órdenes ← $XDG_RUNTIME_DIR/snitchcentinel/cmd.sock (una línea JSON por conexión).
 Las reglas las guarda el propio demonio (como root) en /etc/opensnitchd/rules: aquí no hace falta sudo.
 """
 import collections
@@ -27,19 +27,18 @@ import grpc
 from opensnitch.proto import ui_pb2, ui_pb2_grpc
 
 DAEMON_SOCKET = "/tmp/osui.sock"  # Server.Address de /etc/opensnitchd/default-config.json
-RUN_DIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "opensnitch-ags")
+RUN_DIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "snitchcentinel")
 STATE_FILE = os.path.join(RUN_DIR, "state.json")
-HISTORY_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "opensnitch-ags", "history.db")
-HISTORY_DAYS = 30        # se borra lo más antiguo
+HISTORY_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "snitchcentinel", "history.db")
+CONFIG_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "snitchcentinel", "config.json")
 HISTORY_MAX_ROWS = 200_000
 QUERY_LIMIT = 500        # filas máximas por consulta de AGS
 CMD_SOCKET = os.path.join(RUN_DIR, "cmd.sock")
 
-PROMPT_TIMEOUT = 15   # s sin respuesta → se permite una vez (queda en el registro para revisarla)
 HOLD_LIMIT = 110      # s máx. de un aviso "en pausa" (el demonio deja de esperar a los 120)
 MAX_EVENTS = 300      # conexiones recientes que se guardan
 OFFLINE_AFTER = 5     # s sin Ping del demonio → se considera desconectado
-RULE_PREFIX = "ags-"  # reglas creadas desde AGS: una por app, el nombre sale de la ruta
+RULE_PREFIX = "sc-"   # reglas creadas desde SnitchCentinel: una por app, el nombre sale de la ruta
 DURATIONS = ("once", "until restart", "always")
 ACTIONS = ("allow", "deny")
 # A qué puede aplicarse la respuesta a un aviso: se construye con los datos de la conexión que guardó el puente,
@@ -217,6 +216,51 @@ def connection_to_dict(conn):
     }
 
 
+# Preferencias de esta interfaz (CONFIG_FILE): nombre → (valor por defecto, validador)
+PREFS = {
+    "prompt_timeout": (15, lambda v: isinstance(v, int) and 5 <= v <= 100),          # s hasta responder solo
+    "timeout_action": ("allow", lambda v: v in ("allow", "deny")),                    # qué hace al agotarse (una vez)
+    "prompt_duration": ("always", lambda v: v in DURATIONS or bool(isinstance(v, str) and TIMED_DURATION.match(v))),
+    "history_days": (30, lambda v: isinstance(v, int) and 1 <= v <= 365),
+}
+
+# Opciones del demonio que se pueden cambiar desde la interfaz. El demonio guarda la configuración COMPLETA que
+# recibe en /etc/opensnitchd/default-config.json (como root): solo se tocan estas y el resto se reenvía tal cual
+# (cambiar Server.Address, Server.LogFile o Rules.Path permitiría desviar el demonio o hacerle escribir donde sea).
+DAEMON_OPTIONS = {
+    "DefaultAction": lambda v: v in ("allow", "deny", "reject"),   # cuando no hay interfaz conectada
+    "DefaultDuration": lambda v: v in ("once", "until restart", "always"),
+    "InterceptUnknown": lambda v: isinstance(v, bool),             # conexiones sin proceso conocido
+    "ProcMonitorMethod": lambda v: v in ("ebpf", "proc", "audit"),
+    "LogLevel": lambda v: isinstance(v, int) and 0 <= v <= 5,      # 0 = depuración … 4 = error
+    "LogUTC": lambda v: isinstance(v, bool),
+    "Firewall": lambda v: v in ("nftables", "iptables"),
+    "Rules.EnableChecksums": lambda v: isinstance(v, bool),        # comprobar el hash del programa en las reglas
+}
+
+
+def load_prefs():
+    try:
+        with open(CONFIG_FILE) as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        saved = {}
+    return {k: saved[k] if k in saved and check(saved[k]) else default for k, (default, check) in PREFS.items()}
+
+
+def get_option(config, key):
+    for part in key.split("."):
+        config = config.get(part, {}) if isinstance(config, dict) else {}
+    return config if config != {} else None
+
+
+def set_option(config, key, value):
+    *parents, last = key.split(".")
+    for part in parents:
+        config = config.setdefault(part, {})
+    config[last] = value
+
+
 class History:
     """Historial de conexiones en SQLite (HISTORY_FILE). Contiene los dominios que visitas: solo tu usuario lo lee."""
 
@@ -226,6 +270,7 @@ class History:
     def __init__(self, path):
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
         self.lock = threading.Lock()
+        self.days = 30
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("CREATE TABLE IF NOT EXISTS events (time REAL, app TEXT, pid INTEGER, uid INTEGER, proto TEXT,"
@@ -241,7 +286,7 @@ class History:
 
     def prune(self):
         with self.lock:
-            self.db.execute("DELETE FROM events WHERE time < ?", (time.time() - HISTORY_DAYS * 86400,))
+            self.db.execute("DELETE FROM events WHERE time < ?", (time.time() - self.days * 86400,))
             self.db.execute("DELETE FROM events WHERE rowid <= (SELECT MAX(rowid) FROM events) - ?", (HISTORY_MAX_ROWS,))
             self.db.commit()
 
@@ -303,7 +348,10 @@ class Bridge(ui_pb2_grpc.UIServicer):
         self.last_written = None
         self.notice = None  # último error del demonio al aplicar una orden: AGS lo muestra
         self.daemon_stats = {}
+        self.daemon_config = {}  # configuración completa del demonio (la manda en Subscribe)
+        self.prefs = load_prefs()
         self.history = History(HISTORY_FILE)
+        self.history.days = self.prefs["history_days"]
         self.history.prune()
 
     # ---------- estado para AGS ----------
@@ -320,6 +368,8 @@ class Bridge(ui_pb2_grpc.UIServicer):
                 "prompts": [p["info"] for p in self.prompts.values()],
                 "notice": self.notice,
                 "daemon_stats": self.daemon_stats,
+                "prefs": self.prefs,
+                "daemon_config": {k: get_option(self.daemon_config, k) for k in DAEMON_OPTIONS},
             }
         text = json.dumps(state)
         with self.write_lock:
@@ -331,8 +381,8 @@ class Bridge(ui_pb2_grpc.UIServicer):
             os.replace(tmp, STATE_FILE)
             self.last_written = text
 
-    def notify_daemon(self, action, rules=()):
-        notification = ui_pb2.Notification(id=next(self.ids), type=action, rules=list(rules))
+    def notify_daemon(self, action, rules=(), data=""):
+        notification = ui_pb2.Notification(id=next(self.ids), type=action, rules=list(rules), data=data)
         with self.lock:
             streams = list(self.streams)
         if not streams:
@@ -370,7 +420,7 @@ class Bridge(ui_pb2_grpc.UIServicer):
         done = threading.Event()
         start = time.time()
         info = {
-            **connection_to_dict(request), "id": prompt_id, "expires": start + PROMPT_TIMEOUT,
+            **connection_to_dict(request), "id": prompt_id, "expires": start + self.prefs["prompt_timeout"],
             "user": user_name(request.user_id), "cwd": request.process_cwd,
             "domain": base_domain(request.dst_host) if request.dst_host else "",
             "tree": [[t.key, t.value] for t in request.process_tree],  # [ruta, pid] del proceso hacia arriba
@@ -387,7 +437,7 @@ class Bridge(ui_pb2_grpc.UIServicer):
                 break
         with self.lock:
             self.prompts.pop(prompt_id, None)
-            rule = prompt["answer"] or app_rule(request.process_path, "allow", "once")
+            rule = prompt["answer"] or app_rule(request.process_path, self.prefs["timeout_action"], "once")
             if rule.duration != "once":
                 self.rules[rule.name] = rule
         self.publish()
@@ -396,6 +446,10 @@ class Bridge(ui_pb2_grpc.UIServicer):
     def Subscribe(self, request, context):
         with self.lock:
             self.rules = {r.name: r for r in request.rules}
+            try:
+                self.daemon_config = json.loads(request.config)
+            except ValueError:
+                self.daemon_config = {}
             self.interception = True  # el demonio arranca interceptando
         self.publish()
         log(f"demonio conectado: {request.name} {request.version}, {len(request.rules)} reglas")
@@ -436,7 +490,7 @@ class Bridge(ui_pb2_grpc.UIServicer):
         kind = cmd.get("cmd")
         with self.lock:
             connected = bool(self.streams)
-        if kind in ("set_app", "save_rule", "delete_rule", "toggle_rule", "interception") and not connected:
+        if kind in ("set_app", "save_rule", "delete_rule", "toggle_rule", "interception", "set_daemon_config") and not connected:
             return "error: opensnitchd no está conectado, el cambio no se aplicaría"
         if kind == "answer":
             action, duration, targets = cmd.get("action"), cmd.get("duration"), cmd.get("targets", ["app"])
@@ -457,7 +511,7 @@ class Bridge(ui_pb2_grpc.UIServicer):
                     rule = app_rule(target["conn"].process_path, action, duration)
                 else:
                     parts = "-".join(f"{op.operand}-{op.data}" for op in operators)
-                    name = f"ags-{action}-" + re.sub(r"[^a-z0-9]+", "-", parts.lower()).strip("-")
+                    name = f"sc-{action}-" + re.sub(r"[^a-z0-9]+", "-", parts.lower()).strip("-")
                     operator = operators[0] if len(operators) == 1 else ui_pb2.Operator(type="list", operand="list", list=operators)
                     rule = ui_pb2.Rule(created=int(time.time()), name=name[:100], enabled=True, action=action,
                                        duration=duration, operator=operator)
@@ -523,6 +577,32 @@ class Bridge(ui_pb2_grpc.UIServicer):
             if not rule:
                 return "error: esa regla no existe"
             self.notify_daemon(ui_pb2.ENABLE_RULE if rule.enabled else ui_pb2.DISABLE_RULE, [rule])
+            return "ok"
+        if kind == "set_prefs":
+            changes = cmd.get("prefs")
+            if not isinstance(changes, dict) or any(k not in PREFS or not PREFS[k][1](v) for k, v in changes.items()):
+                return "error: preferencia no válida"
+            with self.lock:
+                self.prefs.update(changes)
+                prefs = dict(self.prefs)
+            self.history.days = prefs["history_days"]
+            os.makedirs(os.path.dirname(CONFIG_FILE), exist_ok=True)
+            with open(CONFIG_FILE, "w") as f:
+                json.dump(prefs, f, indent=2)
+            self.history.prune()
+            return "ok"
+        if kind == "set_daemon_config":
+            changes = cmd.get("config")
+            if not isinstance(changes, dict) or any(k not in DAEMON_OPTIONS or not DAEMON_OPTIONS[k](v) for k, v in changes.items()):
+                return "error: opción del demonio no válida"
+            with self.lock:
+                if not self.daemon_config:
+                    return "error: aún no se conoce la configuración del demonio"
+                config = json.loads(json.dumps(self.daemon_config))  # copia profunda
+                for key, value in changes.items():
+                    set_option(config, key, value)
+                self.daemon_config = config
+            self.notify_daemon(ui_pb2.CHANGE_CONFIG, data=json.dumps(config, indent=4))
             return "ok"
         if kind == "dismiss_notice":
             with self.lock:

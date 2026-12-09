@@ -2,13 +2,11 @@ import Gtk from "gi://Gtk?version=3.0"
 import { runEvery } from "../lib/process"
 import { defineModal } from "../lib/modal"
 import { addClasses, createGhostButton, removeAllChildren, setClass } from "../lib/widgets"
-import { answerPrompt, appName, holdPrompt, onStateChange, type Prompt, type PromptTarget } from "./bridge"
-import { DURATIONS } from "./fields"
-import { createCard, createLabel } from "./ui"
+import { answerPrompt, appName, getState, holdPrompt, onStateChange, type Prompt, type PromptTarget } from "./bridge"
+import { PROMPT_DURATIONS } from "./fields"
+import { createCard, createLabel, describeDestination, isDnsQuery } from "./ui"
 
 const POPUP_WIDTH = 560
-const PROMPT_DURATIONS: [string, string][] = [["once", "Una vez"], ...DURATIONS]
-const DEFAULT_DURATION = "always"
 // "este dominio" y "todo el dominio" son excluyentes: uno incluye al otro
 const EXCLUSIVE: Partial<Record<PromptTarget, PromptTarget>> = { host: "domain", domain: "host" }
 
@@ -61,7 +59,8 @@ function updateCountdown(): void {
         return
     }
     const seconds = Math.max(0, Math.ceil(current.expires - Date.now() / 1000))
-    ui.countdown.label = `Sin respuesta se permitirá una vez en ${seconds} s`
+    const outcome = getState().prefs.timeout_action === "deny" ? "se bloqueará" : "se permitirá"
+    ui.countdown.label = `Sin respuesta ${outcome} una vez en ${seconds} s`
 }
 
 /** Opciones de "Aplicar a" con el valor concreto de esta conexión. */
@@ -127,15 +126,16 @@ function showPrompt(prompt: Prompt, queued: number): void {
     isRendering = true
     current = prompt
     isHeld = prompt.expires === null
-    ui.title.label = `${appName(prompt.app)} quiere conectarse`
-    ui.destination.label = prompt.host === prompt.ip
-        ? `${prompt.host}:${prompt.port} · ${prompt.proto}`
-        : `${prompt.host} (${prompt.ip}):${prompt.port} · ${prompt.proto}`
+    ui.title.label = isDnsQuery(prompt)
+        ? `${appName(prompt.app)} quiere buscar la IP de un dominio`
+        : `${appName(prompt.app)} quiere conectarse`
+    ui.destination.label = describeDestination(prompt)
     ui.process.label = `${prompt.app} · PID ${prompt.pid} · ${prompt.user || `UID ${prompt.uid}`}`
     updateQueue(queued)
     renderTargets(prompt)
     renderDetails(prompt)
-    ui.duration.set_active(PROMPT_DURATIONS.findIndex(([value]) => value === DEFAULT_DURATION))
+    const preferred = getState().prefs.prompt_duration // la de Ajustes
+    ui.duration.set_active(Math.max(0, PROMPT_DURATIONS.findIndex(([value]) => value === preferred)))
     ui.error.visible = false
     isRendering = false
     updateCountdown()
@@ -208,7 +208,7 @@ function buildPrompt(): Gtk.Widget {
 }
 
 const promptModal = defineModal({
-    name: "firewall-prompt",
+    name: "snitchcentinel-prompt",
     buildContent: buildPrompt,
     onClose: () => {
         if (current) dismissedIds.add(current.id)

@@ -86,7 +86,7 @@ Para que un menú nuevo tenga **blur**, agregar su `name` a la regla `ags-menus-
 | Launcher | `launcher` | `Super + R` / `Super + D`, botón "Menu" |
 | Insertar (Clipboard / Emoji / GIF) | `clipboard` | `Super + V` |
 | Barra rápida | `quickbar` | `Super + Espacio` |
-| Firewall (OpenSnitch) | app aparte: `ags request -i opensnitch-ags toggle` | `Super + N` (ver `apps/opensnitch-ags`) |
+| Firewall (OpenSnitch) | SnitchCentinel, app aparte (ventana normal): `ags request -i snitchcentinel toggle` | `Super + N` (ver `apps/snitchcentinel`) |
 | Calendario | `calendar` | clic en la fecha |
 | Apagado | `powermenu` | botón ⏻ |
 | Wallpapers | `wallpaper` | botón de imagen |
@@ -95,7 +95,7 @@ Para que un menú nuevo tenga **blur**, agregar su `name` a la regla `ags-menus-
 
 El botón de la paleta (󰏘) en la barra pasa al siguiente tema y, tras el último, vuelve al primero
 (también `ags request theme`). La elección se guarda en `~/.local/state/ags/theme.json` y se avisa a la
-interfaz de OpenSnitch (`apps/opensnitch-ags`, otra instancia de AGS con su propia copia de los temas).
+interfaz de OpenSnitch (`apps/snitchcentinel`, otra instancia de AGS con su propia copia de los temas).
 
 - Cada tema es un archivo en `styles/themes/` que define **solo la paleta base**, con los mismos nombres en
   todos: `text`, `text_strong`, `surface` (fondo translúcido de barra y menús), `surface_solid`,
@@ -104,7 +104,7 @@ interfaz de OpenSnitch (`apps/opensnitch-ags`, otra instancia de AGS con su prop
 - `styles/theme.css` calcula a partir de ella el resto (`hover`, `selected`, `divider`, `focus_ring`…).
   Los componentes usan esas variables, nunca colores fijos.
 - **Añadir un tema**: copiar un archivo de `themes/`, cambiar sus valores y añadir una línea en `THEMES`
-  (`styles/index.ts`). Para que el firewall lo tenga también: lo mismo en `apps/opensnitch-ags/ui/styles/`.
+  (`styles/index.ts`). Para que el firewall lo tenga también: lo mismo en `apps/snitchcentinel/ui/styles/`.
 - Ojo con `surface`: por debajo de ~0.65 de opacidad el texto deja de leerse sobre ventanas blancas.
 - En los comentarios CSS no escribir `/*` (p. ej. una ruta con comodín): GTK lo toma como comentario anidado
   y AGS no arranca.

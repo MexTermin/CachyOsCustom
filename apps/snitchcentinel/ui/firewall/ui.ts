@@ -23,6 +23,25 @@ export function createCard(child: Gtk.Widget, className: string, padding: [numbe
     return card
 }
 
+/**
+ * ¿Es una consulta DNS (puerto 53)? `host` es el dominio buscado. Las apps preguntan al resolvedor local
+ * (systemd-resolved, 127.0.0.53) y este reenvía la pregunta al servidor DNS de la red (p. ej. el router).
+ */
+export function isDnsQuery(target: { port: number }): boolean {
+    return target.port === 53
+}
+
+/**
+ * Destino legible: el dominio y la IP a la vez, para saber qué es y adónde va.
+ *   Consulta DNS de example.com · 127.0.0.53:53 udp
+ *   example.com · 93.184.215.14:443 tcp
+ */
+export function describeDestination(target: { host: string, ip: string, port: number, proto: string }): string {
+    const address = `${target.ip}:${target.port} ${target.proto}`
+    if (isDnsQuery(target)) return `Consulta DNS de ${target.host} · ${address}`
+    return target.host && target.host !== target.ip ? `${target.host} · ${address}` : address
+}
+
 export function timeAgo(unixSeconds: number): string {
     const seconds = Math.max(0, Date.now() / 1000 - unixSeconds)
     if (seconds < 60) return "ahora"

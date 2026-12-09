@@ -35,7 +35,7 @@ hl.window_rule({ name = "zoom-no-follow-mouse", match = { class = "^[Zz]oom.*" }
 -- La intensidad (decoration.blur.size) es global y también afecta a kitty: se deja la de por defecto.
 hl.layer_rule({
     name = "ags-menus-blur",
-    match = { namespace = "^(launcher|powermenu|calendar|clipboard|wallpaper|quickbar|firewall|firewall-prompt)$" },
+    match = { namespace = "^(launcher|powermenu|calendar|clipboard|wallpaper|quickbar|snitchcentinel-prompt)$" },
     blur = true,
     ignore_alpha = 0.2,
 })
@@ -46,6 +46,11 @@ hl.layer_rule({
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
+-- Telemetría desactivada (no cambia nada de cómo funcionan; las apps lo heredan al arrancar → cerrar sesión)
+-- GitKraken CLI (lo usa GitLens en VS Code): enviaba uso a otel.gitkraken.com y errores a Sentry
+hl.env("GK_CLI_NO_TELEMETRY", "1")
+-- Claude Code: sin telemetría (Datadog), informes de error ni actualización automática (actualizar: claude update)
+hl.env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
 
 ----------------------
 ---- CONFIG ----
@@ -100,8 +105,8 @@ hl.bind(mainMod .. " + D",           hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + V",           hl.dsp.exec_cmd("ags request clipboard"))
 -- Barra rápida: calculadora, abrir URL o buscar en la web
 hl.bind(mainMod .. " + space",       hl.dsp.exec_cmd("ags request quickbar"))
--- Firewall (OpenSnitch): app aparte en apps/opensnitch-ags del repo, con su propia instancia de AGS
-hl.bind(mainMod .. " + N",           hl.dsp.exec_cmd("ags request -i opensnitch-ags toggle"))
+-- SnitchCentinel (firewall OpenSnitch): app aparte en apps/snitchcentinel del repo, ventana normal con su propia instancia de AGS
+hl.bind(mainMod .. " + N",           hl.dsp.exec_cmd("ags request -i snitchcentinel toggle"))
 hl.bind(mainMod .. " + SHIFT + T",   hl.dsp.exec_cmd(scripts .. "nautilus-open-terminal"))
 
 -- Ventanas

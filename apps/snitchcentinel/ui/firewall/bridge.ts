@@ -3,9 +3,9 @@ import { fileAgeMs, fileName, readJsonFile } from "../lib/files"
 import GLib from "gi://GLib?version=2.0"
 import { runEvery } from "../lib/process"
 
-/** Comunicación con opensnitch-ags-bridge (~/.local/bin): lee su state.json y le manda órdenes por su socket. */
+/** Comunicación con snitchcentinel-bridge (~/.local/bin): lee su state.json y le manda órdenes por su socket. */
 
-const RUN_DIR = `${GLib.get_user_runtime_dir()}/opensnitch-ags` // lo crea opensnitch-ags-bridge
+const RUN_DIR = `${GLib.get_user_runtime_dir()}/snitchcentinel` // lo crea snitchcentinel-bridge
 const STATE_FILE = `${RUN_DIR}/state.json`
 const CMD_SOCKET = `${RUN_DIR}/cmd.sock`
 const POLL_MS = 500
@@ -108,6 +108,26 @@ export interface RuleSpec {
     conditions: Omit<RuleOperator, "list">[]
 }
 
+/** Preferencias de esta interfaz (las guarda el puente en ~/.config/snitchcentinel/config.json). */
+export interface Prefs {
+    prompt_timeout: number // s hasta que el aviso se responde solo
+    timeout_action: "allow" | "deny" // qué hace entonces (una vez)
+    prompt_duration: string // duración preseleccionada en el aviso
+    history_days: number
+}
+
+/** Opciones del demonio que se pueden cambiar (null si el demonio aún no mandó su configuración). */
+export interface DaemonConfig {
+    "DefaultAction": string | null
+    "DefaultDuration": string | null
+    "InterceptUnknown": boolean | null
+    "ProcMonitorMethod": string | null
+    "LogLevel": number | null
+    "LogUTC": boolean | null
+    "Firewall": string | null
+    "Rules.EnableChecksums": boolean | null
+}
+
 export interface FirewallState {
     bridgeRunning: boolean // lo añade AGS: el puente está escribiendo state.json
     online: boolean // el demonio (opensnitchd) está conectado al puente
@@ -118,9 +138,13 @@ export interface FirewallState {
     prompts: Prompt[]
     notice: { text: string, time: number } | null // último cambio que el demonio rechazó
     daemon_stats: Partial<DaemonStats>
+    prefs: Prefs
+    daemon_config: Partial<DaemonConfig>
 }
 
-const EMPTY_STATE: FirewallState = { bridgeRunning: false, online: false, interception: false, version: "", events: [], rules: [], prompts: [], notice: null, daemon_stats: {} }
+export const DEFAULT_PREFS: Prefs = { prompt_timeout: 15, timeout_action: "allow", prompt_duration: "always", history_days: 30 }
+
+const EMPTY_STATE: FirewallState = { bridgeRunning: false, online: false, interception: false, version: "", events: [], rules: [], prompts: [], notice: null, daemon_stats: {}, prefs: DEFAULT_PREFS, daemon_config: {} }
 // el puente refresca el archivo cada 2 s: si lleva más sin cambiar, el puente no está corriendo
 const BRIDGE_STALE_MS = 6000
 
@@ -195,6 +219,8 @@ export const saveRule = (rule: RuleSpec, oldName: string | null) => sendCommand(
 export const deleteRule = (name: string) => sendCommand({ cmd: "delete_rule", name })
 export const toggleRule = (name: string, enabled: boolean) => sendCommand({ cmd: "toggle_rule", name, enabled })
 export const dismissNotice = () => sendCommand({ cmd: "dismiss_notice" })
+export const setPrefs = (prefs: Partial<Prefs>) => sendCommand({ cmd: "set_prefs", prefs })
+export const setDaemonConfig = (config: Partial<DaemonConfig>) => sendCommand({ cmd: "set_daemon_config", config })
 
 /** Política actual de una app según sus reglas (sin regla → "ask"). */
 export function appPolicy(app: string, rules: FirewallRule[]): AppPolicy {

@@ -23,7 +23,7 @@ CachyosSetup/
 │   ├── etc/               snapper, plymouth
 │   └── usr/               tema del login (SDDM), hook de suspensión de ags, servicio de arch-sense
 ├── apps/                  apps propias independientes (cada una con su README e install.sh; se pueden sacar a su repo)
-│   └── opensnitch-ags/    interfaz de OpenSnitch con AGS: conexiones, permisos por app y reglas (Super + N)
+│   └── snitchcentinel/    SnitchCentinel: interfaz de OpenSnitch con AGS (conexiones, permisos, reglas, estadísticas; Super + N)
 ├── packages/              listas de lo que se instala
 │   ├── packages.txt       paquetes oficiales (solo lo básico)
 │   ├── packages-aur.txt   paquetes del AUR

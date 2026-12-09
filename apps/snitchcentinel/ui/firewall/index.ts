@@ -1,6 +1,6 @@
 import Gdk from "gi://Gdk?version=3.0"
 import Gtk from "gi://Gtk?version=3.0"
-import { defineModal } from "../lib/modal"
+import { defineAppWindow } from "../lib/window"
 import { createTabBar } from "../lib/tab-bar"
 import { addClasses, createEmptyState, createGhostButton, createScrollArea, createSearchEntry, removeAllChildren, setClass } from "../lib/widgets"
 import {
@@ -9,19 +9,23 @@ import {
 } from "./bridge"
 import { describeRule } from "./fields"
 import { createRuleEditor, type RuleEditor } from "./rule-editor"
+import { createSettingsPanel, type SettingsPanel } from "./settings"
 import {
     conditionsFromEvent, createAppRow, createConnectionRow, createRuleRow, createStatsRow, createTotalCard, eventKey,
     type AppSummary,
 } from "./rows"
 import { createCard, createLabel, createSegmented } from "./ui"
 
-const POPUP_WIDTH = 900 // cabe la pestaña más ancha (Estadísticas): el modal no cambia de tamaño al cambiar de pestaña
-const POPUP_HEIGHT = 680
+const DEFAULT_WIDTH = 940
+const DEFAULT_HEIGHT = 720
+// tamaño mínimo del contenido: cabe la pestaña más ancha (Estadísticas) sin cortarse
+const MIN_WIDTH = 860
+const MIN_HEIGHT = 560
 const MAX_ROWS = 150 // la lista se redibuja entera: más filas la harían lenta
 const NOTICE_SECONDS = 15
 
-enum Tab { Connections, Apps, Rules, Stats }
-const TAB_LABELS = ["Conexiones", "Apps", "Reglas", "Estadísticas"]
+enum Tab { Connections, Apps, Rules, Stats, Settings }
+const TAB_LABELS = ["Conexiones", "Apps", "Reglas", "Estadísticas", "Ajustes"]
 const SEARCH_PLACEHOLDERS = ["Buscar app, dominio, IP, puerto…", "Buscar apps…", "Buscar reglas…", "Filtrar…"]
 const ACTION_OPTIONS: { value: ActionFilter, label: string }[] = [
     { value: "all", label: "Todas" }, { value: "allow", label: "Permitidas" }, { value: "blocked", label: "Bloqueadas" },
@@ -46,10 +50,11 @@ const expanded = new Set<string>()
 let render: (force?: boolean) => void = () => {}
 let selectTab: (index: number) => void
 let editor: RuleEditor
+let settings: SettingsPanel
 let search: Gtk.Entry
 
 function statusText(state: FirewallState): string {
-    if (!state.bridgeRunning) return "Puente detenido · systemctl --user start opensnitch-ags-bridge"
+    if (!state.bridgeRunning) return "Puente detenido · systemctl --user start snitchcentinel-bridge"
     if (!state.online) return "opensnitchd desconectado · sudo systemctl start opensnitchd"
     return state.interception ? `Vigilando · OpenSnitch ${state.version}` : "En pausa: todo pasa sin revisar"
 }
@@ -79,7 +84,7 @@ function appSummaries(state: FirewallState, filter: HistoryFilter): AppSummary[]
     return apps
 }
 
-/** Modal (atajo → `ags request -i opensnitch-ags toggle`): conexiones, apps, reglas y estadísticas. */
+/** Ventana principal (atajo → `ags request -i snitchcentinel toggle`): conexiones, apps, reglas, estadísticas y ajustes. */
 function buildFirewallModal(): Gtk.Widget {
     const status = createLabel("", "fw-status", { hexpand: true })
     const interceptionSwitch = new Gtk.Switch({ visible: true, valign: Gtk.Align.CENTER })
@@ -90,7 +95,7 @@ function buildFirewallModal(): Gtk.Widget {
     })
 
     const header = new Gtk.Box({ visible: true, spacing: 10 })
-    header.pack_start(createLabel("Firewall", "fw-title", { ellipsize: 0 }), false, false, 0)
+    header.pack_start(createLabel("SnitchCentinel", "fw-title", { ellipsize: 0 }), false, false, 0)
     header.pack_start(status, true, true, 0)
     header.pack_start(createLabel("Protección", "fw-switch-label", { ellipsize: 0 }), false, false, 0)
     header.pack_start(interceptionSwitch, false, false, 0)
@@ -163,6 +168,8 @@ function buildFirewallModal(): Gtk.Widget {
     browser.pack_start(statsHeader, false, false, 0)
     browser.pack_start(createScrollArea(list), true, true, 0)
     browser.pack_start(footer, false, false, 0)
+
+    settings = createSettingsPanel()
 
     editor = createRuleEditor(() => {
         isEditing = false
@@ -237,9 +244,15 @@ function buildFirewallModal(): Gtk.Widget {
         notice.visible = showNotice
         if (showNotice) noticeText.label = state.notice!.text
 
-        browser.visible = !isEditing
+        const isSettings = activeTab === Tab.Settings
+        browser.visible = !isEditing && !isSettings
         editor.widget.visible = isEditing
+        settings.widget.visible = isSettings && !isEditing
         if (isEditing) return // no redibujar mientras se edita: se perdería lo escrito
+        if (isSettings) {
+            if (force) settings.load(state) // solo al entrar en la pestaña: si no, pisaría lo que estás cambiando
+            return
+        }
 
         // solo se reconstruye la lista si cambió algo que la afecta (si no, cada Ping del demonio la redibujaría)
         const signature = JSON.stringify([
@@ -272,6 +285,7 @@ function buildFirewallModal(): Gtk.Widget {
     content.pack_start(tabs.widget, false, false, 0)
     content.pack_start(browser, true, true, 0)
     content.pack_start(editor.widget, true, true, 0)
+    content.pack_start(settings.widget, true, true, 0)
 
     // Tab / Shift+Tab cambian de pestaña; Ctrl+N crea una regla. En el editor Tab mueve el foco entre campos.
     content.connect("realize", () => content.get_toplevel().connect("key-press-event", (_: Gtk.Widget, event: Gdk.Event) => {
@@ -289,14 +303,16 @@ function buildFirewallModal(): Gtk.Widget {
         return true
     }))
 
-    const container = new Gtk.Box({ visible: true, width_request: POPUP_WIDTH, height_request: POPUP_HEIGHT })
-    addClasses(container, "modal-surface", "fw-popup")
+    const container = new Gtk.Box({ visible: true, width_request: MIN_WIDTH, height_request: MIN_HEIGHT })
+    addClasses(container, "modal-surface", "fw-popup", "fw-window")
     container.pack_start(content, true, true, 0)
     return container
 }
 
-const firewallModal = defineModal({
-    name: "firewall",
+const firewallWindow = defineAppWindow({
+    title: "SnitchCentinel",
+    defaultWidth: DEFAULT_WIDTH,
+    defaultHeight: DEFAULT_HEIGHT,
     buildContent: buildFirewallModal,
     onOpen: () => {
         selectTab(activeTab)
@@ -305,9 +321,9 @@ const firewallModal = defineModal({
 })
 
 onStateChange(() => {
-    if (firewallModal.isOpen()) render()
+    if (firewallWindow.isOpen()) render()
 })
 
-export const toggleFirewall = firewallModal.toggle
-export const openFirewall = firewallModal.open
-export const closeFirewall = firewallModal.close
+export const toggleFirewall = firewallWindow.toggle
+export const openFirewall = firewallWindow.open
+export const closeFirewall = firewallWindow.close

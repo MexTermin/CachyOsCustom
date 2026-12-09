@@ -6,7 +6,7 @@ import {
     type AppPolicy, type ConnectionEvent, type FirewallRule, type RuleOperator, type StatsGroup,
 } from "./bridge"
 import { ACTION_LABELS, describeRule, durationLabel } from "./fields"
-import { createCard, createLabel, createSegmented, timeAgo } from "./ui"
+import { createCard, createLabel, createSegmented, describeDestination, timeAgo } from "./ui"
 
 /** Filas de las listas del modal: conexiones, apps, reglas y estadísticas. */
 
@@ -55,7 +55,7 @@ export function createConnectionRow(event: ConnectionEvent, options: ConnectionR
 
     const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, visible: true, hexpand: true })
     text.pack_start(createLabel(appName(event.app), "fw-app-name"), false, false, 0)
-    text.pack_start(createLabel(`→ ${event.host}:${event.port} · ${event.proto}`, "fw-detail"), false, false, 0)
+    text.pack_start(createLabel(describeDestination(event), "fw-detail"), false, false, 0)
 
     const summary = new Gtk.Box({ visible: true, spacing: 12 })
     summary.pack_start(dot, false, false, 0)
@@ -73,7 +73,7 @@ export function createConnectionRow(event: ConnectionEvent, options: ConnectionR
             ["Programa", event.app],
             ["Comando", event.args || "—"],
             ["Proceso", `PID ${event.pid} · UID ${event.uid}`],
-            ["Destino", `${event.host} · ${event.ip}:${event.port} (${event.proto})`],
+            ["Destino", describeDestination(event)],
         ]
         const details = new Gtk.Grid({ visible: true, row_spacing: 4, column_spacing: 12, margin_start: 22 })
         lines.forEach(([label, value], row) => {

@@ -407,3 +407,9 @@
   background-color: transparent;
   border: none;
 }
+
+/* Como ventana normal: el compositor ya redondea y dibuja el borde (en Hyprland, decoration.rounding / border) */
+.fw-window {
+  border-radius: 0;
+  border: none;
+}

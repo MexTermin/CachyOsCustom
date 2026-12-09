@@ -80,7 +80,7 @@ donde estaba (guardado en `/tmp/meetbar-home`). Enlazado a `Super + Shift + H`. 
 - `usr/local/bin/toggle-battery-limit.sh` — activa/desactiva el límite de carga al 80 %.
   Específico del AN515-57; ver [AN515-57.md](AN515-57.md).
 
-## `opensnitch-ags-bridge`
+## `snitchcentinel-bridge`
 
-Ya no vive aquí: es parte de la app independiente [`apps/opensnitch-ags`](../apps/opensnitch-ags/README.md)
-(interfaz de OpenSnitch), que trae su propio instalador y documentación.
+Ya no vive aquí: es parte de la app independiente [`apps/snitchcentinel`](../apps/snitchcentinel/README.md)
+(SnitchCentinel, interfaz de OpenSnitch), que trae su propio instalador y documentación.

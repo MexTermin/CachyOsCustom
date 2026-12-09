@@ -39,6 +39,11 @@ Todas las configuraciones de usuario viven en `home/.config/` (y se copian a
 - **Variables**: `mainMod=SUPER`, `terminal=kitty`, `fileManager=nautilus`,
   `menu=ags request launcher`, `lockScreen`, `scripts` (= `~/.local/bin/`, sin rutas fijas al usuario).
 - **Compose**: `kb_options=compose:ralt` (AltGr como tecla Compose).
+- **Entorno**: además de las variables de sesión (`XDG_*`), variables que desactivan telemetría: `GK_CLI_NO_TELEMETRY=1`
+  (GitKraken CLI, `gk`, lo lanza GitLens en VS Code; enviaba uso a `otel.gitkraken.com` y errores a Sentry) y
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` (Claude Code: telemetría a Datadog, informes de error y
+  actualización automática; se actualiza con `claude update`). Las apps las heredan al arrancar: tras cambiarlas
+  hay que cerrar sesión.
 - **Autostart** (`hl.on("hyprland.start", ...)`): hyprpaper, ags-daemon, hypridle,
   cliphist (texto + imagen), gnome-keyring, polkit-kde-agent.
 - **Binds**: ver `docs/06-atajos-teclado.md`.

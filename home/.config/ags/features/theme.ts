@@ -26,6 +26,6 @@ export function cycleTheme(): void {
     App.apply_css(buildCss(next), true) // true: quita el CSS anterior antes de aplicar el nuevo
     setThemeId(next)
     writeJsonFile(PATHS.theme, { id: next })
-    // la interfaz de OpenSnitch (apps/opensnitch-ags) es otra instancia de AGS con sus propios temas: se le avisa
-    spawn(["ags", "request", "-i", "opensnitch-ags", "theme", next])
+    // SnitchCentinel (apps/snitchcentinel, interfaz de OpenSnitch) es otra instancia de AGS con sus propios temas: se le avisa
+    spawn(["ags", "request", "-i", "snitchcentinel", "theme", next])
 }

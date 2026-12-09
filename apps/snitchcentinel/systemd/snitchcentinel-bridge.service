@@ -1,0 +1,10 @@
+[Unit]
+Description=SnitchCentinel: puente entre opensnitchd y la interfaz (reemplaza a opensnitch-ui)
+
+[Service]
+ExecStart=%h/.local/bin/snitchcentinel-bridge
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

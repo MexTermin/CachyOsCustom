@@ -54,6 +54,9 @@ export const DURATIONS: [string, string][] = [
     ["1h", "1 hora"], ["12h", "12 horas"], ["24h", "24 horas"],
 ]
 
+/** Duraciones del aviso: las de las reglas más "una vez". */
+export const PROMPT_DURATIONS: [string, string][] = [["once", "Una vez"], ...DURATIONS]
+
 export function durationLabel(duration: string): string {
     return DURATIONS.find(([value]) => value === duration)?.[1] ?? duration
 }
