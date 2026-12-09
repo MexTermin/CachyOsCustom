@@ -114,11 +114,24 @@ export function setFitMode(fitMode: FitMode): void {
     if (saved) save({ ...saved, fitMode })
 }
 
+/** hyprpaper.conf ya apunta a las imágenes preparadas de cada monitor y existen: hyprpaper las cargó al arrancar. */
+function isAlreadyApplied(saved: SavedWallpaper): boolean {
+    const monitors = hyprctlJson<Monitor[]>("monitors") ?? []
+    const conf = readTextFile(PATHS.hyprpaperConfig)
+    return monitors.length > 0 && monitors.every((monitor) => {
+        const out = renderedPath(saved, monitor)
+        return conf.includes(out) && GLib.file_test(out, GLib.FileTest.EXISTS)
+    })
+}
+
 /** Vuelve a aplicar el fondo guardado (al arrancar ags). Solo prepara la imagen si falta. */
 export function restoreSavedWallpaper(): void {
     const saved = readSaved()
     if (!saved) return
     writeJsonFile(PATHS.wallpaperState, saved) // si venía de un hyprpaper.conf antiguo, que no se pierda la original
+    // Cada `hyprctl hyprpaper wallpaper` recarga la imagen y deja ver un instante el fondo casi negro:
+    // si hyprpaper ya la cargó solo, reaplicarla 5 veces se ve como 5 parpadeos al iniciar sesión.
+    if (isAlreadyApplied(saved)) return
     let attempts = 0
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, RESTORE_RETRY_MS, () => {
         applyWallpaper(saved)

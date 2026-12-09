@@ -148,6 +148,7 @@ nvidia-settings
 nvidia-utils
 opencl-nvidia
 opencode
+opensnitch
 openssh
 os-prober
 pacman-contrib

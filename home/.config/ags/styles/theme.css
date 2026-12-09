@@ -1,26 +1,21 @@
 /* ============================================================
-   VARIABLES DE TEMA (GTK3: @define-color, se usan como @nombre)
+   COLORES DERIVADOS (GTK3: @define-color, se usan como @nombre)
+   La paleta base la pone el tema elegido (un archivo de la carpeta themes, se carga antes que este).
+   Los componentes usan estas variables, nunca colores fijos: así un tema nuevo es solo un archivo en themes/.
    ============================================================ */
 
 /* Texto */
-@define-color text #d0d4e8;
-@define-color text_strong #ffffff;
 @define-color text_muted alpha(@text, 0.6);
 @define-color text_faint alpha(@text, 0.35);
 
-/* Superficie de barra y menús (translúcida: Hyprland le aplica blur, ver hyprland.lua) */
-@define-color surface rgba(31, 14, 107, 0.25);
-@define-color surface_border rgba(255, 255, 255, 0.08);
-@define-color divider rgba(255, 255, 255, 0.15);
+/* Separadores */
+@define-color divider alpha(@overlay, 0.15);
 
-/* Estados de interacción (capas blancas sobre la superficie) */
-@define-color hover rgba(255, 255, 255, 0.06);
-@define-color hover_strong rgba(255, 255, 255, 0.1);
-@define-color selected rgba(255, 255, 255, 0.18);
-@define-color input_background rgba(255, 255, 255, 0.05);
+/* Estados de interacción (capas del color de resalte sobre la superficie) */
+@define-color hover alpha(@overlay, 0.06);
+@define-color hover_strong alpha(@overlay, 0.1);
+@define-color selected alpha(@overlay, 0.18);
+@define-color input_background alpha(@overlay, 0.05);
 
-/* Colores de acento */
-@define-color danger #f04040;
-@define-color warning #f0c040;
-@define-color success #40c050;
-@define-color focus_ring #1a6eff;
+/* Foco del teclado */
+@define-color focus_ring @accent;

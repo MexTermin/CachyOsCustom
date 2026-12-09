@@ -10,6 +10,7 @@ Definidos en `hypr/hyprland.lua` (`mainMod = "SUPER"`).
 | `Super + E` | Gestor de archivos (nautilus) |
 | `Super + R` / `Super + D` | Launcher de ags (clic derecho en una app = fijar/quitar) |
 | `Super + V` | Modal insertar: pestañas Clipboard / Emoji / GIF/Image |
+| `Super + N` | Firewall (OpenSnitch, app aparte en `apps/opensnitch-ags`): pestañas Conexiones / Apps / Reglas (`Tab` / `Shift+Tab`), permisos por app (Permitir / Preguntar / Bloquear), editor de reglas con todas las condiciones de OpenSnitch (`Ctrl+N` nueva regla, `+ Regla` desde una conexión) e interruptor de protección. Cuando una app sin regla intenta conectarse sale un aviso solo (sin respuesta en 15 s se permite una vez) |
 | `Super + Espacio` | Barra rápida: calculadora completa con `qalc` (funciones, %, unidades, monedas; `Enter` copia el resultado), abrir una URL o buscar en Google |
 | `Super + Shift + T` | Abrir kitty en la carpeta actual de nautilus |
 | `Super + M` | Apagar / salir de sesión |

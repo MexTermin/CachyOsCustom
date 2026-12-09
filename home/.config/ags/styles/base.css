@@ -64,7 +64,7 @@
 }
 
 .search-entry:focus {
-  border-color: alpha(white, 0.16);
+  border-color: alpha(@overlay, 0.16);
 }
 
 /* Título de sección (createSectionTitle) */
@@ -84,7 +84,7 @@
 
 /* Pestañas (ui/tab-bar.ts) */
 .tab-bar--boxed {
-  background-color: alpha(black, 0.25);
+  background-color: alpha(@shade, 0.25);
   border-radius: 8px;
   padding: 4px;
 }

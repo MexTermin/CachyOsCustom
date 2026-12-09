@@ -1,6 +1,7 @@
 import Gtk from "gi://Gtk?version=3.0"
 import { createComputed } from "ags"
 import { spawn } from "../lib/process"
+import { cycleTheme, themeId, themeLabel } from "../features/theme"
 import {
     batteryLevel, isCharging, networkKind, wifiName, isBluetoothOn, powerProfile, cyclePowerProfile,
     type NetworkKind, type PowerProfile,
@@ -93,9 +94,20 @@ function PowerProfileSwitch() {
     )
 }
 
+/** Clic: siguiente tema de colores (vuelve al primero después del último). */
+function ThemeSwitch() {
+    return (
+        <button class="sys-icon theme-switch" onClicked={cycleTheme}
+            tooltipText={createComputed(() => `Tema: ${themeLabel(themeId())} (clic: siguiente)`)}>
+            <label label="󰏘" valign={Gtk.Align.CENTER} />
+        </button>
+    )
+}
+
 export function SystemIndicators() {
     return (
         <box>
+            <ThemeSwitch />
             <PowerProfileSwitch />
             <Network />
             <Volume />

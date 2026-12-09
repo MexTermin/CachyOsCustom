@@ -35,7 +35,7 @@ hl.window_rule({ name = "zoom-no-follow-mouse", match = { class = "^[Zz]oom.*" }
 -- La intensidad (decoration.blur.size) es global y también afecta a kitty: se deja la de por defecto.
 hl.layer_rule({
     name = "ags-menus-blur",
-    match = { namespace = "^(launcher|powermenu|calendar|clipboard|wallpaper|quickbar)$" },
+    match = { namespace = "^(launcher|powermenu|calendar|clipboard|wallpaper|quickbar|firewall|firewall-prompt)$" },
     blur = true,
     ignore_alpha = 0.2,
 })
@@ -100,6 +100,8 @@ hl.bind(mainMod .. " + D",           hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + V",           hl.dsp.exec_cmd("ags request clipboard"))
 -- Barra rápida: calculadora, abrir URL o buscar en la web
 hl.bind(mainMod .. " + space",       hl.dsp.exec_cmd("ags request quickbar"))
+-- Firewall (OpenSnitch): app aparte en apps/opensnitch-ags del repo, con su propia instancia de AGS
+hl.bind(mainMod .. " + N",           hl.dsp.exec_cmd("ags request -i opensnitch-ags toggle"))
 hl.bind(mainMod .. " + SHIFT + T",   hl.dsp.exec_cmd(scripts .. "nautilus-open-terminal"))
 
 -- Ventanas

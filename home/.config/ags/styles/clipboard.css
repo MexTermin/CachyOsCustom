@@ -11,7 +11,7 @@
 
 .clip-separator {
   margin: 6px 8px 4px 8px;
-  color: alpha(white, 0.04);
+  color: alpha(@overlay, 0.04);
 }
 
 .clip-row {
@@ -23,7 +23,7 @@
 }
 
 .clip-selected {
-  background-color: alpha(white, 0.12);
+  background-color: alpha(@overlay, 0.12);
 }
 
 .clip-copy-btn,
@@ -54,7 +54,7 @@
 }
 
 .clip-pin-btn:hover {
-  background-color: alpha(white, 0.08);
+  background-color: alpha(@overlay, 0.08);
   color: alpha(@text, 0.7);
 }
 
@@ -63,7 +63,7 @@
 }
 
 .clip-pinned:hover {
-  color: #f0d060;
+  color: lighter(@warning);
 }
 
 .clip-del-btn {
@@ -101,7 +101,7 @@
 }
 
 .emoji-btn:hover {
-  background-color: alpha(white, 0.08);
+  background-color: alpha(@overlay, 0.08);
 }
 
 .emoji-label {
@@ -116,7 +116,7 @@
 }
 
 .gif-btn:hover {
-  background-color: alpha(white, 0.08);
+  background-color: alpha(@overlay, 0.08);
 }
 
 .gif-btn image {

@@ -1,0 +1,21 @@
+/* ============================================================
+   COLORES DERIVADOS (GTK3: @define-color, se usan como @nombre)
+   La paleta base la pone el tema elegido (un archivo de la carpeta themes, se carga antes que este).
+   Los componentes usan estas variables, nunca colores fijos: así un tema nuevo es solo un archivo en themes/.
+   ============================================================ */
+
+/* Texto */
+@define-color text_muted alpha(@text, 0.6);
+@define-color text_faint alpha(@text, 0.35);
+
+/* Separadores */
+@define-color divider alpha(@overlay, 0.15);
+
+/* Estados de interacción (capas del color de resalte sobre la superficie) */
+@define-color hover alpha(@overlay, 0.06);
+@define-color hover_strong alpha(@overlay, 0.1);
+@define-color selected alpha(@overlay, 0.18);
+@define-color input_background alpha(@overlay, 0.05);
+
+/* Foco del teclado */
+@define-color focus_ring @accent;

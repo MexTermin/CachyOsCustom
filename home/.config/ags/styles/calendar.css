@@ -14,7 +14,7 @@
 }
 
 .cal-nav-btn:hover {
-  background-color: alpha(white, 0.15);
+  background-color: alpha(@overlay, 0.15);
 }
 
 .cal-header-label {
@@ -60,11 +60,11 @@
 }
 
 .cal-today {
-  background: alpha(white, 0.08);
+  background: alpha(@overlay, 0.08);
   border-radius: 4px;
 }
 
 .cal-selected {
-  background: alpha(white, 0.2);
+  background: alpha(@overlay, 0.2);
   border-radius: 4px;
 }

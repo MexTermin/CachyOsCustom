@@ -1,0 +1,601 @@
+#!/usr/bin/env python3
+"""Puente entre opensnitchd y el modal de AGS (reemplaza a opensnitch-ui).
+
+El demonio de OpenSnitch se conecta por gRPC a "su interfaz" en /tmp/osui.sock: le manda las
+conexiones (Ping), le pregunta qué hacer con las apps sin regla (AskRule) y recibe órdenes
+(Notifications). Este programa hace de esa interfaz y lo traduce para AGS:
+  - Estado  → $XDG_RUNTIME_DIR/opensnitch-ags/state.json (AGS lo vigila y redibuja).
+  - Órdenes ← $XDG_RUNTIME_DIR/opensnitch-ags/cmd.sock (una línea JSON por conexión).
+Las reglas las guarda el propio demonio (como root) en /etc/opensnitchd/rules: aquí no hace falta sudo.
+"""
+import collections
+import ipaddress
+import itertools
+import json
+import os
+import pwd
+import queue
+import re
+import socket
+import sqlite3
+import sys
+import threading
+import time
+from concurrent import futures
+
+import grpc
+from opensnitch.proto import ui_pb2, ui_pb2_grpc
+
+DAEMON_SOCKET = "/tmp/osui.sock"  # Server.Address de /etc/opensnitchd/default-config.json
+RUN_DIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "opensnitch-ags")
+STATE_FILE = os.path.join(RUN_DIR, "state.json")
+HISTORY_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "opensnitch-ags", "history.db")
+HISTORY_DAYS = 30        # se borra lo más antiguo
+HISTORY_MAX_ROWS = 200_000
+QUERY_LIMIT = 500        # filas máximas por consulta de AGS
+CMD_SOCKET = os.path.join(RUN_DIR, "cmd.sock")
+
+PROMPT_TIMEOUT = 15   # s sin respuesta → se permite una vez (queda en el registro para revisarla)
+HOLD_LIMIT = 110      # s máx. de un aviso "en pausa" (el demonio deja de esperar a los 120)
+MAX_EVENTS = 300      # conexiones recientes que se guardan
+OFFLINE_AFTER = 5     # s sin Ping del demonio → se considera desconectado
+RULE_PREFIX = "ags-"  # reglas creadas desde AGS: una por app, el nombre sale de la ruta
+DURATIONS = ("once", "until restart", "always")
+ACTIONS = ("allow", "deny")
+# A qué puede aplicarse la respuesta a un aviso: se construye con los datos de la conexión que guardó el puente,
+# nunca con valores que mande AGS.
+PROMPT_TARGETS = ("app", "command", "host", "domain", "ip", "port", "user")
+SECOND_LEVEL = {"co", "com", "org", "net", "gov", "gob", "edu", "ac"}  # example.co.uk, example.com.do…
+RULE_ACTIONS = ("allow", "deny", "reject")  # reject: corta la conexión avisando al programa (deny la ignora)
+# El demonio guarda cada regla en /etc/opensnitchd/rules/<nombre>.json (como root): el nombre no puede
+# llevar "/" ni ".." o escribiría fuera de esa carpeta.
+RULE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+TIMED_DURATION = re.compile(r"^[1-9][0-9]{0,3}[smh]$")  # 30s, 5m, 12h…
+OPERANDS = {  # operando → tipos de condición que acepta (ver daemon/rule/operator.go)
+    **{o: ("simple", "regexp") for o in (
+        "process.path", "process.parent.path", "process.command", "process.id", "user.id",
+        "protocol", "dest.host", "dest.ip", "dest.port", "source.ip", "source.port", "iface.in", "iface.out")},
+    "process.hash.md5": ("simple",), "process.hash.sha1": ("simple",), "user.name": ("simple",),
+    "dest.network": ("network",), "source.network": ("network",),
+    **{o: ("lists",) for o in ("lists.domains", "lists.domains_regexp", "lists.ips", "lists.nets", "lists.hash.md5")},
+}
+ENV_OPERAND = re.compile(r"^process\.env\.[A-Za-z_][A-Za-z0-9_]*$")
+NETWORK_ALIAS = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")  # LAN, MULTICAST… (network_aliases.json del demonio)
+MAX_CONDITIONS = 20
+MAX_DATA = 4096
+
+
+def log(*args):
+    print(*args, file=sys.stderr, flush=True)
+
+
+def rule_name(path):
+    return (RULE_PREFIX + re.sub(r"[^a-z0-9]+", "-", path.lower()).strip("-"))[:100]
+
+
+def app_rule(path, action, duration):
+    return ui_pb2.Rule(
+        created=int(time.time()), name=rule_name(path), enabled=True, action=action, duration=duration,
+        operator=ui_pb2.Operator(type="simple", operand="process.path", data=path),
+    )
+
+
+def is_app_rule(rule):
+    """Regla "esta app entera" (las que crean el aviso y los botones por app)."""
+    op = rule.operator
+    return op.type == "simple" and op.operand == "process.path" and not op.list
+
+
+def operator_to_dict(op):
+    return {"type": op.type, "operand": op.operand, "data": op.data, "sensitive": op.sensitive,
+            "list": [operator_to_dict(child) for child in op.list]}
+
+
+def rule_to_dict(rule):
+    return {
+        "name": rule.name, "description": rule.description, "app": rule.operator.data if is_app_rule(rule) else None,
+        "action": rule.action, "duration": rule.duration, "enabled": rule.enabled,
+        "precedence": rule.precedence, "nolog": rule.nolog, "created": rule.created,
+        "operator": operator_to_dict(rule.operator),
+    }
+
+
+def validate_condition(cond):
+    """Una condición simple (no lista). Devuelve el Operator o lanza ValueError con el motivo."""
+    kind, operand, data = cond.get("type"), cond.get("operand"), cond.get("data", "")
+    if not isinstance(operand, str) or not isinstance(data, str) or not isinstance(kind, str):
+        raise ValueError("condición mal formada")
+    allowed = ("simple", "regexp") if ENV_OPERAND.match(operand) else OPERANDS.get(operand)
+    if not allowed:
+        raise ValueError(f"campo desconocido: {operand}")
+    if kind not in allowed:
+        raise ValueError(f"{operand} no admite el tipo {kind}")
+    if len(data) > MAX_DATA or "\n" in data:
+        raise ValueError(f"valor demasiado largo o con saltos de línea en {operand}")
+    if kind == "regexp":
+        try:
+            re.compile(data)  # el demonio usa RE2 (Go): casi igual; lo raro lo rechazará él
+        except re.error as error:
+            raise ValueError(f"expresión regular no válida en {operand}: {error}")
+    elif kind == "network" and not NETWORK_ALIAS.match(data):
+        try:
+            ipaddress.ip_network(data, strict=False)
+        except ValueError:
+            raise ValueError(f"red no válida: {data} (usa algo como 192.168.0.0/16 o LAN)")
+    elif kind == "lists" and not data.startswith("/"):
+        raise ValueError("la lista debe ser la ruta absoluta de una carpeta")
+    return ui_pb2.Operator(type=kind, operand=operand, data=data, sensitive=bool(cond.get("sensitive")))
+
+
+def validate_rule(spec):
+    """Convierte la regla que manda AGS en un Rule del protocolo, validando todo. Lanza ValueError."""
+    if not isinstance(spec, dict):
+        raise ValueError("regla mal formada")
+    name, action, duration = spec.get("name", ""), spec.get("action"), spec.get("duration")
+    if not isinstance(name, str) or not RULE_NAME.match(name):
+        raise ValueError("nombre no válido: letras, números, punto, guion o guion bajo (máx. 100)")
+    if action not in RULE_ACTIONS:
+        raise ValueError("acción no válida")
+    if duration not in ("until restart", "always") and not (isinstance(duration, str) and TIMED_DURATION.match(duration)):
+        raise ValueError("duración no válida")
+    conditions = spec.get("conditions")
+    if not isinstance(conditions, list) or not conditions:
+        raise ValueError("añade al menos una condición")
+    if len(conditions) > MAX_CONDITIONS:
+        raise ValueError(f"máximo {MAX_CONDITIONS} condiciones")
+    operators = [validate_condition(c) for c in conditions]
+    operator = operators[0] if len(operators) == 1 else ui_pb2.Operator(type="list", operand="list", list=operators)
+    description = spec.get("description", "")
+    if not isinstance(description, str) or len(description) > 500:
+        raise ValueError("descripción demasiado larga")
+    return ui_pb2.Rule(
+        created=int(spec.get("created") or time.time()), name=name, description=description,
+        enabled=bool(spec.get("enabled", True)), precedence=bool(spec.get("precedence")), nolog=bool(spec.get("nolog")),
+        action=action, duration=duration, operator=operator,
+    )
+
+
+def base_domain(host):
+    """Dominio "registrable" aproximado: api.cdn.example.com → example.com, www.bbc.co.uk → bbc.co.uk."""
+    # ponytail: heurística sin la Public Suffix List; falla con sufijos raros (p. ej. github.io → todo github.io)
+    labels = host.lower().rstrip(".").split(".")
+    if len(labels) < 2 or all(part.isdigit() for part in labels) or ":" in host:
+        return ""
+    keep = 3 if len(labels) >= 3 and labels[-2] in SECOND_LEVEL and len(labels[-1]) == 2 else 2
+    return ".".join(labels[-keep:])
+
+
+def user_name(uid):
+    try:
+        return pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return ""
+
+
+def prompt_conditions(conn, targets):
+    """Condiciones de la regla que responde a un aviso, según a qué la aplicó el usuario."""
+    domain = base_domain(conn.dst_host) if conn.dst_host else ""
+    available = {
+        "app": ("simple", "process.path", conn.process_path),
+        "command": ("simple", "process.command", " ".join(conn.process_args)),
+        "host": ("simple", "dest.host", conn.dst_host) if conn.dst_host else None,
+        "domain": ("regexp", "dest.host", rf"^(.+\.)?{re.escape(domain)}$") if domain else None,
+        "ip": ("simple", "dest.ip", conn.dst_ip),
+        "port": ("simple", "dest.port", str(conn.dst_port)),
+        "user": ("simple", "user.id", str(conn.user_id)),
+    }
+    chosen = [available.get(t) for t in targets]
+    if not targets or None in chosen:
+        raise ValueError("elige a qué aplicar la regla")
+    return [ui_pb2.Operator(type=kind, operand=operand, data=data) for kind, operand, data in chosen]
+
+
+def conn_value(conn, operand):
+    return {
+        "process.path": conn.process_path, "process.command": " ".join(conn.process_args), "dest.host": conn.dst_host,
+        "dest.ip": conn.dst_ip, "dest.port": str(conn.dst_port), "user.id": str(conn.user_id),
+    }.get(operand, "")
+
+
+def rule_matches(rule, conn):
+    """¿La regla (de las que crea un aviso) cubre esta conexión? Para resolver otros avisos pendientes iguales."""
+    ops = rule.operator.list or [rule.operator]
+    for op in ops:
+        value = conn_value(conn, op.operand).lower()
+        if op.type == "regexp" and not re.match(op.data, value):
+            return False
+        if op.type == "simple" and op.data.lower() != value:
+            return False
+    return True
+
+
+def connection_to_dict(conn):
+    return {
+        "app": conn.process_path, "pid": conn.process_id, "uid": conn.user_id,
+        "args": " ".join(conn.process_args), "proto": conn.protocol,
+        "host": conn.dst_host or conn.dst_ip, "ip": conn.dst_ip, "port": conn.dst_port,
+    }
+
+
+class History:
+    """Historial de conexiones en SQLite (HISTORY_FILE). Contiene los dominios que visitas: solo tu usuario lo lee."""
+
+    COLUMNS = ("time", "app", "pid", "uid", "proto", "host", "ip", "port", "action", "rule", "args")
+    GROUPS = {"host": "host", "app": "app", "port": "port", "ip": "ip", "user": "uid", "rule": "rule", "proto": "proto"}
+
+    def __init__(self, path):
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        self.lock = threading.Lock()
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("CREATE TABLE IF NOT EXISTS events (time REAL, app TEXT, pid INTEGER, uid INTEGER, proto TEXT,"
+                        " host TEXT, ip TEXT, port INTEGER, action TEXT, rule TEXT, args TEXT)")
+        self.db.execute("CREATE INDEX IF NOT EXISTS events_time ON events(time)")
+        self.db.commit()
+
+    def add(self, events):
+        with self.lock:
+            self.db.executemany(f"INSERT INTO events VALUES ({','.join('?' * len(self.COLUMNS))})",
+                                [tuple(e[c] for c in self.COLUMNS) for e in events])
+            self.db.commit()
+
+    def prune(self):
+        with self.lock:
+            self.db.execute("DELETE FROM events WHERE time < ?", (time.time() - HISTORY_DAYS * 86400,))
+            self.db.execute("DELETE FROM events WHERE rowid <= (SELECT MAX(rowid) FROM events) - ?", (HISTORY_MAX_ROWS,))
+            self.db.commit()
+
+    def clear(self):
+        with self.lock:
+            self.db.execute("DELETE FROM events")
+            self.db.commit()
+
+    @staticmethod
+    def where(query, action, since):
+        """Filtro común: texto (app, dominio, IP, regla, comando o puerto exacto), acción y desde cuándo."""
+        parts, params = ["time >= ?"], [float(since or 0)]
+        if action == "allow":
+            parts.append("action = 'allow'")
+        elif action == "blocked":
+            parts.append("action != 'allow'")
+        if query:
+            like = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            fields = " OR ".join(f"{c} LIKE ? ESCAPE '\\'" for c in ("app", "host", "ip", "rule", "args"))
+            parts.append(f"({fields} OR CAST(port AS TEXT) = ?)")
+            params += [like] * 5 + [query]
+        return " AND ".join(parts), params
+
+    def events(self, query="", action="all", since=0, limit=QUERY_LIMIT):
+        where, params = self.where(query, action, since)
+        with self.lock:
+            rows = self.db.execute(f"SELECT {','.join(self.COLUMNS)} FROM events WHERE {where} ORDER BY time DESC LIMIT ?",
+                                   (*params, min(int(limit), QUERY_LIMIT))).fetchall()
+        return [dict(zip(self.COLUMNS, row)) for row in rows]
+
+    def stats(self, by, query="", action="all", since=0, limit=QUERY_LIMIT):
+        column = self.GROUPS[by]  # viene de una lista fija: no hay inyección por el nombre de columna
+        where, params = self.where(query, action, since)
+        with self.lock:
+            rows = self.db.execute(
+                f"SELECT {column}, COUNT(*), SUM(action = 'allow'), MAX(time) FROM events WHERE {where}"
+                f" GROUP BY {column} ORDER BY COUNT(*) DESC LIMIT ?", (*params, min(int(limit), QUERY_LIMIT))).fetchall()
+            total, allowed = self.db.execute(f"SELECT COUNT(*), COALESCE(SUM(action = 'allow'), 0) FROM events WHERE {where}",
+                                             params).fetchone()
+        groups = [{"key": str(key), "label": user_name(key) if by == "user" else str(key), "total": count,
+                   "allowed": allowed_count, "blocked": count - allowed_count, "last": last}
+                  for key, count, allowed_count, last in rows]
+        return {"rows": groups, "totals": {"total": total, "allowed": allowed, "blocked": total - allowed}}
+
+
+class Bridge(ui_pb2_grpc.UIServicer):
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.write_lock = threading.Lock()  # publish() se llama desde varios hilos
+        self.events = collections.deque(maxlen=MAX_EVENTS)
+        self.event_keys = collections.deque(maxlen=MAX_EVENTS * 2)  # el demonio puede repetir eventos
+        self.rules = {}
+        self.prompts = {}  # id → {"info", "done": Event, "answer"}
+        self.streams = set()  # colas de Notifications abiertas (normalmente una: el demonio)
+        self.ids = itertools.count(1)
+        self.interception = True
+        self.version = ""
+        self.last_ping = 0.0
+        self.last_written = None
+        self.notice = None  # último error del demonio al aplicar una orden: AGS lo muestra
+        self.daemon_stats = {}
+        self.history = History(HISTORY_FILE)
+        self.history.prune()
+
+    # ---------- estado para AGS ----------
+
+    def publish(self):
+        """Escribe state.json si cambió (escritura atómica: AGS nunca lee un archivo a medias)."""
+        with self.lock:
+            state = {
+                "online": time.time() - self.last_ping < OFFLINE_AFTER,
+                "interception": self.interception,
+                "version": self.version,
+                "events": sorted(self.events, key=lambda e: e["time"], reverse=True),
+                "rules": [rule_to_dict(r) for r in self.rules.values()],
+                "prompts": [p["info"] for p in self.prompts.values()],
+                "notice": self.notice,
+                "daemon_stats": self.daemon_stats,
+            }
+        text = json.dumps(state)
+        with self.write_lock:
+            if text == self.last_written:
+                return
+            tmp = STATE_FILE + ".tmp"
+            with open(tmp, "w") as f:
+                f.write(text)
+            os.replace(tmp, STATE_FILE)
+            self.last_written = text
+
+    def notify_daemon(self, action, rules=()):
+        notification = ui_pb2.Notification(id=next(self.ids), type=action, rules=list(rules))
+        with self.lock:
+            streams = list(self.streams)
+        if not streams:
+            log("sin conexión con el demonio, orden descartada")
+        for stream in streams:
+            stream.put(notification)
+
+    # ---------- gRPC: lo que llama el demonio ----------
+
+    def Ping(self, request, context):
+        stats = request.stats
+        new_events = []
+        with self.lock:
+            self.last_ping = time.time()
+            self.version = stats.daemon_version
+            self.daemon_stats = {k: getattr(stats, k) for k in (
+                "uptime", "rules", "connections", "accepted", "dropped", "ignored", "dns_responses", "rule_hits", "rule_misses")}
+            for event in stats.events:
+                c = event.connection
+                key = (event.unixnano, c.process_id, c.dst_ip, c.dst_port, c.protocol)
+                if key in self.event_keys:
+                    continue
+                self.event_keys.append(key)
+                entry = {**connection_to_dict(c), "time": event.unixnano / 1e9,
+                         "action": event.rule.action or "allow", "rule": event.rule.name}
+                self.events.appendleft(entry)
+                new_events.append(entry)
+        if new_events:
+            self.history.add(new_events)
+        self.publish()
+        return ui_pb2.PingReply(id=request.id)
+
+    def AskRule(self, request, context):
+        prompt_id = next(self.ids)
+        done = threading.Event()
+        start = time.time()
+        info = {
+            **connection_to_dict(request), "id": prompt_id, "expires": start + PROMPT_TIMEOUT,
+            "user": user_name(request.user_id), "cwd": request.process_cwd,
+            "domain": base_domain(request.dst_host) if request.dst_host else "",
+            "tree": [[t.key, t.value] for t in request.process_tree],  # [ruta, pid] del proceso hacia arriba
+            "checksums": dict(request.process_checksums),
+        }
+        prompt = {"info": info, "conn": request, "done": done, "answer": None}
+        with self.lock:
+            self.prompts[prompt_id] = prompt
+        self.publish()
+        # espera la respuesta; si el usuario tocó el aviso ("hold") el contador se para, hasta HOLD_LIMIT
+        while not done.wait(0.5):
+            expires = info["expires"]
+            if (expires is not None and time.time() > expires) or time.time() - start > HOLD_LIMIT:
+                break
+        with self.lock:
+            self.prompts.pop(prompt_id, None)
+            rule = prompt["answer"] or app_rule(request.process_path, "allow", "once")
+            if rule.duration != "once":
+                self.rules[rule.name] = rule
+        self.publish()
+        return rule
+
+    def Subscribe(self, request, context):
+        with self.lock:
+            self.rules = {r.name: r for r in request.rules}
+            self.interception = True  # el demonio arranca interceptando
+        self.publish()
+        log(f"demonio conectado: {request.name} {request.version}, {len(request.rules)} reglas")
+        return request  # misma configuración: DefaultAction de default-config.json
+
+    def Notifications(self, request_iterator, context):
+        def read_replies():
+            try:
+                for reply in request_iterator:
+                    if reply.code == ui_pb2.ERROR:
+                        log(f"el demonio rechazó la orden {reply.id}: {reply.data}")
+                        with self.lock:
+                            self.notice = {"text": f"OpenSnitch rechazó el cambio: {reply.data}", "time": time.time()}
+                        self.publish()
+            except grpc.RpcError:
+                pass  # el demonio cerró el canal (se reinició o se detuvo): volverá a conectarse solo
+        threading.Thread(target=read_replies, daemon=True).start()
+
+        stream = queue.Queue()
+        with self.lock:
+            self.streams.add(stream)
+        try:
+            while context.is_active():
+                try:
+                    yield stream.get(timeout=1)
+                except queue.Empty:
+                    pass
+        finally:
+            with self.lock:
+                self.streams.discard(stream)
+
+    def PostAlert(self, request, context):
+        return ui_pb2.MsgResponse(id=request.id)
+
+    # ---------- órdenes de AGS ----------
+
+    def handle_command(self, cmd):
+        kind = cmd.get("cmd")
+        with self.lock:
+            connected = bool(self.streams)
+        if kind in ("set_app", "save_rule", "delete_rule", "toggle_rule", "interception") and not connected:
+            return "error: opensnitchd no está conectado, el cambio no se aplicaría"
+        if kind == "answer":
+            action, duration, targets = cmd.get("action"), cmd.get("duration"), cmd.get("targets", ["app"])
+            timed = isinstance(duration, str) and TIMED_DURATION.match(duration)
+            if action not in RULE_ACTIONS or (duration not in DURATIONS and not timed):
+                return "error: acción o duración no válida"
+            if not isinstance(targets, list) or any(t not in PROMPT_TARGETS for t in targets) or len(set(targets)) != len(targets):
+                return "error: destino de la regla no válido"
+            with self.lock:
+                target = self.prompts.get(cmd.get("id"))
+                if not target:
+                    return "error: ese aviso ya expiró"
+                try:
+                    operators = prompt_conditions(target["conn"], [t for t in PROMPT_TARGETS if t in targets])
+                except ValueError as error:
+                    return f"error: {error}"
+                if targets == ["app"]:  # "esta app entera": mismo nombre que los botones por app, la reemplaza
+                    rule = app_rule(target["conn"].process_path, action, duration)
+                else:
+                    parts = "-".join(f"{op.operand}-{op.data}" for op in operators)
+                    name = f"ags-{action}-" + re.sub(r"[^a-z0-9]+", "-", parts.lower()).strip("-")
+                    operator = operators[0] if len(operators) == 1 else ui_pb2.Operator(type="list", operand="list", list=operators)
+                    rule = ui_pb2.Rule(created=int(time.time()), name=name[:100], enabled=True, action=action,
+                                       duration=duration, operator=operator)
+                # una regla que dura más de "una vez" responde también a los avisos pendientes que cubre
+                answered = [p for p in self.prompts.values() if duration != "once" and rule_matches(rule, p["conn"])]
+                for p in answered or [target]:
+                    p["answer"] = rule
+                    p["done"].set()
+            return "ok"
+        if kind == "hold":  # el usuario está usando el aviso: deja de contar
+            with self.lock:
+                target = self.prompts.get(cmd.get("id"))
+                if target:
+                    target["info"]["expires"] = None
+            return "ok" if target else "error: ese aviso ya expiró"
+        if kind == "set_app":
+            app, action = cmd.get("app"), cmd.get("action")
+            if not isinstance(app, str) or not app.startswith("/") or action not in (*ACTIONS, "ask"):
+                return "error: app o acción no válida"
+            # las otras reglas "app entera" de esa app (p. ej. creadas por opensnitch-ui) chocarían con la nueva
+            with self.lock:
+                old = [r for r in self.rules.values() if is_app_rule(r) and r.operator.data == app]
+                for r in old:
+                    del self.rules[r.name]
+            if old:
+                self.notify_daemon(ui_pb2.DELETE_RULE, [ui_pb2.Rule(name=r.name) for r in old])
+            if action != "ask":  # "ask" = sin regla: el demonio vuelve a preguntar
+                rule = app_rule(app, action, "always")
+                with self.lock:
+                    self.rules[rule.name] = rule
+                self.notify_daemon(ui_pb2.CHANGE_RULE, [rule])
+            return "ok"
+        if kind == "save_rule":
+            try:
+                rule = validate_rule(cmd.get("rule"))
+            except ValueError as error:
+                return f"error: {error}"
+            old_name = cmd.get("old_name")
+            with self.lock:
+                if rule.name != old_name and rule.name in self.rules:
+                    return "error: ya existe una regla con ese nombre"
+                if old_name in self.rules and old_name != rule.name:
+                    del self.rules[old_name]
+                else:
+                    old_name = None
+                self.rules[rule.name] = rule
+            if old_name:  # renombrada: el demonio la guarda en un archivo nuevo, hay que borrar el viejo
+                self.notify_daemon(ui_pb2.DELETE_RULE, [ui_pb2.Rule(name=old_name)])
+            self.notify_daemon(ui_pb2.CHANGE_RULE, [rule])
+            return "ok"
+        if kind == "delete_rule":
+            with self.lock:
+                rule = self.rules.pop(cmd.get("name"), None)
+            if not rule:
+                return "error: esa regla no existe"
+            self.notify_daemon(ui_pb2.DELETE_RULE, [ui_pb2.Rule(name=rule.name)])
+            return "ok"
+        if kind == "toggle_rule":
+            with self.lock:
+                rule = self.rules.get(cmd.get("name"))
+                if rule:
+                    rule.enabled = bool(cmd.get("enabled"))
+            if not rule:
+                return "error: esa regla no existe"
+            self.notify_daemon(ui_pb2.ENABLE_RULE if rule.enabled else ui_pb2.DISABLE_RULE, [rule])
+            return "ok"
+        if kind == "dismiss_notice":
+            with self.lock:
+                self.notice = None
+            return "ok"
+        if kind == "interception":
+            enabled = bool(cmd.get("enabled"))
+            self.notify_daemon(ui_pb2.ENABLE_INTERCEPTION if enabled else ui_pb2.DISABLE_INTERCEPTION)
+            with self.lock:
+                self.interception = enabled
+            return "ok"
+        if kind == "clear_events":
+            with self.lock:
+                self.events.clear()
+            self.history.clear()
+            return "ok"
+        # consultas: responden JSON en una línea
+        if kind in ("history", "stats"):
+            query, action, since = cmd.get("query", ""), cmd.get("action", "all"), cmd.get("since", 0)
+            if not isinstance(query, str) or action not in ("all", "allow", "blocked") or not isinstance(since, (int, float)):
+                return json.dumps({"error": "consulta no válida"})
+            if kind == "history":
+                return json.dumps({"rows": self.history.events(query, action, since, cmd.get("limit", QUERY_LIMIT))})
+            if cmd.get("by") not in History.GROUPS:
+                return json.dumps({"error": "agrupación no válida"})
+            return json.dumps(self.history.stats(cmd["by"], query, action, since, cmd.get("limit", QUERY_LIMIT)))
+        return "error: orden desconocida"
+
+
+def serve_commands(bridge):
+    if os.path.exists(CMD_SOCKET):
+        os.unlink(CMD_SOCKET)
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(CMD_SOCKET)
+    os.chmod(CMD_SOCKET, 0o600)  # solo tu usuario puede dar órdenes
+    server.listen()
+    while True:
+        conn, _ = server.accept()
+        with conn:
+            try:
+                line = conn.makefile().readline()
+                reply = bridge.handle_command(json.loads(line))
+            except Exception as error:  # una orden mal formada no debe tumbar el puente
+                reply = f"error: {error}"
+            bridge.publish()
+            conn.sendall((reply + "\n").encode())
+
+
+def main():
+    os.umask(0o077)  # todo lo que crea (estado, historial y sus archivos -wal/-shm) solo para tu usuario
+    os.makedirs(RUN_DIR, mode=0o700, exist_ok=True)
+    if os.path.exists(DAEMON_SOCKET):
+        os.unlink(DAEMON_SOCKET)  # socket viejo de una ejecución anterior
+
+    bridge = Bridge()
+    # hilos: Notifications + Ping + Subscribe + varios AskRule esperando respuesta a la vez
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=32))
+    ui_pb2_grpc.add_UIServicer_to_server(bridge, server)
+    server.add_insecure_port(f"unix://{DAEMON_SOCKET}")
+    server.start()
+    threading.Thread(target=serve_commands, args=(bridge,), daemon=True).start()
+    bridge.publish()
+    log(f"escuchando en {DAEMON_SOCKET}; estado en {STATE_FILE}")
+
+    last_prune = time.time()
+    while True:  # refresca "online" aunque el demonio deje de hablar
+        time.sleep(2)
+        bridge.publish()
+        if time.time() - last_prune > 3600:
+            bridge.history.prune()
+            last_prune = time.time()
+        os.utime(STATE_FILE)  # latido: AGS ve la fecha reciente y sabe que el puente sigue vivo
+
+
+if __name__ == "__main__":
+    main()

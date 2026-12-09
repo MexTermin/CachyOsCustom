@@ -9,7 +9,7 @@ import { toggleClipboard } from "./features/clipboard"
 import { togglePowerMenu } from "./features/powermenu"
 import { toggleQuickBar } from "./features/quickbar"
 import { restoreSavedWallpaper, toggleWallpaperPicker } from "./features/wallpaper"
-import styles from "./styles"
+import { cycleTheme, initialCss } from "./features/theme"
 
 /** Pedidos de `ags request <nombre>` (atajos de hyprland.lua). */
 const REQUESTS: Record<string, () => void> = {
@@ -19,10 +19,11 @@ const REQUESTS: Record<string, () => void> = {
     powermenu: togglePowerMenu,
     wallpaper: toggleWallpaperPicker,
     quickbar: toggleQuickBar,
+    theme: cycleTheme,
 }
 
 App.start({
-    css: styles,
+    css: initialCss(),
     gtkTheme: "Adwaita-dark",
     iconTheme: "Adwaita",
 

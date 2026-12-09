@@ -1,0 +1,409 @@
+/* ============================================================
+   FIREWALL: MODAL Y AVISO DE OPENSNITCH (features/firewall/)
+   ============================================================ */
+
+.fw-title {
+  color: @text_strong;
+  font-size: 16px;
+  font-weight: bold;
+  text-shadow: none;
+}
+
+.fw-status,
+.fw-switch-label {
+  color: @text_muted;
+  font-size: 12px;
+  text-shadow: none;
+}
+
+.fw-status--warning {
+  color: @warning;
+}
+
+.fw-switch {
+  background-color: @input_background;
+  border: 1px solid @surface_border;
+  border-radius: 12px;
+}
+
+.fw-switch:checked {
+  background-color: alpha(@success, 0.6);
+}
+
+.fw-switch slider {
+  background-color: @text;
+  border: none;
+  border-radius: 10px;
+  min-width: 18px;
+  min-height: 18px;
+}
+
+/* Filas de las listas */
+.fw-row {
+  border-radius: 8px;
+}
+
+.fw-row:hover {
+  background-color: @hover;
+}
+
+.fw-dot {
+  color: @success;
+  font-size: 10px;
+}
+
+.fw-dot--blocked {
+  color: @danger;
+}
+
+.fw-app-name {
+  color: @text;
+  font-size: 13px;
+  font-weight: bold;
+  text-shadow: none;
+}
+
+.fw-detail,
+.fw-time {
+  color: @text_muted;
+  font-size: 11px;
+  text-shadow: none;
+}
+
+/* Botones juntos con uno resaltado (ui.ts createSegmented): permisos por app y acción de una regla */
+.fw-seg {
+  background-color: alpha(@shade, 0.25);
+  border-radius: 8px;
+  padding: 3px;
+}
+
+.fw-seg-btn {
+  color: @text_faint;
+  font-size: 12px;
+  padding: 5px 12px;
+}
+
+.fw-seg-btn--active {
+  background-color: @hover_strong;
+  color: @text_strong;
+}
+
+.fw-seg-btn--active.fw-seg-btn--blocked {
+  background-color: alpha(@danger, 0.25);
+  color: @danger;
+}
+
+.fw-seg-btn--active.fw-seg-btn--allow {
+  background-color: alpha(@success, 0.25);
+  color: @success;
+}
+
+.fw-seg-btn--active.fw-seg-btn--ask {
+  background-color: @hover_strong;
+  color: @text_strong;
+}
+
+.fw-seg-btn--active.fw-seg-btn--deny,
+.fw-seg-btn--active.fw-seg-btn--reject {
+  background-color: alpha(@danger, 0.25);
+  color: @danger;
+}
+
+/* Reglas */
+.fw-row--disabled .fw-app-name,
+.fw-row--disabled .fw-detail {
+  color: @text_faint;
+}
+
+.fw-badge {
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 3px 10px;
+  text-shadow: none;
+}
+
+.fw-badge--allow {
+  background-color: alpha(@success, 0.2);
+  color: @success;
+}
+
+.fw-badge--deny,
+.fw-badge--reject {
+  background-color: alpha(@danger, 0.2);
+  color: @danger;
+}
+
+.fw-primary-btn,
+.fw-secondary-btn {
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 7px 16px;
+}
+
+.fw-primary-btn {
+  background-color: alpha(@focus_ring, 0.35);
+  color: @text_strong;
+}
+
+.fw-primary-btn:hover {
+  background-color: alpha(@focus_ring, 0.5);
+}
+
+.fw-secondary-btn {
+  background-color: @input_background;
+  color: @text;
+}
+
+.fw-remove-btn {
+  color: @text_faint;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+
+.fw-remove-btn:hover {
+  background-color: alpha(@danger, 0.25);
+  color: @danger;
+}
+
+.fw-add-btn {
+  color: @text_muted;
+  font-size: 12px;
+  padding: 6px 12px;
+}
+
+/* Editor de reglas */
+.fw-editor-title {
+  color: @text_strong;
+  font-size: 15px;
+  font-weight: bold;
+  text-shadow: none;
+}
+
+.fw-form-label,
+.fw-section-title {
+  color: @text_muted;
+  font-size: 12px;
+  font-weight: bold;
+  text-shadow: none;
+}
+
+.fw-entry {
+  background-color: @input_background;
+  color: @text;
+  border: 1px solid @surface_border;
+  border-radius: 8px;
+  padding: 7px 12px;
+  caret-color: @text;
+  text-shadow: none;
+}
+
+.fw-entry:focus {
+  border-color: alpha(@overlay, 0.18);
+}
+
+.fw-combo button {
+  background: @input_background;
+  color: @text;
+  border: 1px solid @surface_border;
+  border-radius: 8px;
+  padding: 5px 10px;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.fw-combo button:hover {
+  background: @hover_strong;
+}
+
+.fw-check {
+  color: @text;
+  font-size: 12px;
+  text-shadow: none;
+}
+
+.fw-check check {
+  background: @input_background;
+  border: 1px solid alpha(@overlay, 0.2);
+  border-radius: 4px;
+  -gtk-icon-shadow: none;
+}
+
+.fw-check check:checked {
+  background: alpha(@focus_ring, 0.6);
+}
+
+.fw-condition {
+  background-color: alpha(@shade, 0.15);
+  border-radius: 8px;
+}
+
+.fw-error {
+  color: @danger;
+  font-size: 12px;
+  text-shadow: none;
+}
+
+/* Aviso de cambio rechazado por el demonio */
+.fw-notice {
+  background-color: alpha(@danger, 0.15);
+  border: 1px solid alpha(@danger, 0.35);
+  border-radius: 8px;
+}
+
+.fw-notice-text {
+  color: @text;
+  font-size: 12px;
+  text-shadow: none;
+}
+
+.fw-clear-btn {
+  color: alpha(@text, 0.5);
+  font-size: 12px;
+  padding: 6px 14px;
+}
+
+.fw-clear-btn:hover {
+  background-color: alpha(@danger, 0.2);
+  color: @danger;
+}
+
+/* Aviso "esta app quiere conectarse" */
+.fw-prompt-title {
+  color: @text_strong;
+  font-size: 15px;
+  font-weight: bold;
+  text-shadow: none;
+}
+
+.fw-prompt-destination {
+  color: @text;
+  font-size: 13px;
+  text-shadow: none;
+}
+
+.fw-prompt-queue {
+  color: @warning;
+  font-size: 11px;
+  text-shadow: none;
+}
+
+.fw-prompt-btn {
+  font-size: 13px;
+  font-weight: bold;
+  padding: 10px;
+}
+
+.fw-prompt-btn--allow {
+  background-color: alpha(@success, 0.2);
+  color: @success;
+}
+
+.fw-prompt-btn--allow:hover {
+  background-color: alpha(@success, 0.35);
+}
+
+.fw-prompt-btn--deny {
+  background-color: alpha(@danger, 0.2);
+  color: @danger;
+}
+
+.fw-prompt-btn--deny:hover {
+  background-color: alpha(@danger, 0.35);
+}
+
+/* Aviso: "Aplicar a" y detalles */
+.fw-chip {
+  background: @input_background;
+  border: 1px solid @surface_border;
+  border-radius: 14px;
+  box-shadow: none;
+  color: @text_muted;
+  font-size: 12px;
+  padding: 5px 12px;
+  text-shadow: none;
+}
+
+.fw-chip:hover {
+  background: @hover_strong;
+}
+
+.fw-chip--active,
+.fw-chip--active:hover {
+  background: alpha(@focus_ring, 0.3);
+  border-color: alpha(@focus_ring, 0.6);
+  color: @text_strong;
+}
+
+.fw-expander title {
+  color: @text_muted;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.fw-prompt-btn--reject {
+  background-color: @input_background;
+  color: @text_muted;
+  padding: 10px 16px;
+}
+
+.fw-prompt-btn--reject:hover {
+  background-color: alpha(@danger, 0.2);
+  color: @danger;
+}
+
+/* Estadísticas */
+.fw-total {
+  background-color: alpha(@shade, 0.2);
+  border-radius: 10px;
+}
+
+.fw-total-value {
+  color: @text_strong;
+  font-size: 20px;
+  font-weight: bold;
+  text-shadow: none;
+}
+
+.fw-total-value--allow {
+  color: @success;
+}
+
+.fw-total-value--deny {
+  color: @danger;
+}
+
+.fw-count {
+  color: @text_strong;
+  font-size: 14px;
+  font-weight: bold;
+  text-shadow: none;
+}
+
+.fw-detail--blocked {
+  color: @danger;
+}
+
+.fw-bar trough {
+  background-color: alpha(@overlay, 0.06);
+  border: none;
+  border-radius: 3px;
+  min-height: 6px;
+}
+
+.fw-bar block.filled {
+  background-color: alpha(@focus_ring, 0.7);
+  border: none;
+  border-radius: 3px;
+  min-height: 6px;
+}
+
+.fw-bar--blocked block.filled {
+  background-color: alpha(@danger, 0.7);
+}
+
+.fw-bar block.empty {
+  background-color: transparent;
+  border: none;
+}

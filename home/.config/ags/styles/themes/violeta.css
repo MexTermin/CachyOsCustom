@@ -1,0 +1,28 @@
+/* Tema "Violeta": superficie morada translúcida, resaltes con capas blancas, acento azul.
+   Cada tema define SOLO esta paleta (mismos nombres); el resto de colores sale de ella en ../theme.css. */
+
+@define-color text #d0d4e8;
+@define-color text_strong #ffffff;
+
+/* Fondo de barra y menús. Translúcido (Hyprland le aplica blur); 0.72 mantiene el texto legible sobre ventanas
+   blancas (contraste ~5:1). surface_solid: el mismo color opaco, para piezas pequeñas sobre otras ventanas. */
+@define-color surface rgba(22, 14, 62, 0.72);
+@define-color surface_solid rgb(22, 14, 62);
+@define-color surface_border rgba(255, 255, 255, 0.08);
+
+/* Color de las capas de hover / seleccionado / campos (se usa con transparencia) y de las sombras */
+@define-color overlay #ffffff;
+@define-color shade #000000;
+
+/* Acento: foco, botones principales, barras de progreso */
+@define-color accent #1a6eff;
+
+/* Estados */
+@define-color danger #f04040;
+@define-color warning #f0c040;
+@define-color success #40c050;
+
+/* Números de workspace: con ventanas, al pasar el ratón, vacíos */
+@define-color workspace rgba(185, 242, 187, 0.6);
+@define-color workspace_hover rgba(102, 181, 100, 0.6);
+@define-color workspace_empty rgba(224, 69, 69, 0.29);

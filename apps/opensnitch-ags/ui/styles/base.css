@@ -1,0 +1,107 @@
+/* ============================================================
+   CLASES COMPARTIDAS (las crean los helpers de ui/)
+   ============================================================ */
+
+/* Fondo transparente a pantalla completa de los modales (ui/modal.ts) */
+.modal-backdrop {
+  background-color: transparent;
+}
+
+/* Recuadro de un menú. Sin sombra: el blur usa ignore_alpha y la incluiría */
+.modal-surface {
+  background-color: @surface;
+  border: 1px solid @surface_border;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+/* Fuente con iconos Nerd Font. Propo: iconos centrados en su ancho (la variante M los desplaza) */
+.icon-font {
+  font-family: "FantasqueSansM Nerd Font Propo";
+}
+
+/* Botón sin fondo ni borde (createGhostButton) */
+.ghost-button {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+  color: @text;
+  border-radius: 6px;
+}
+
+.ghost-button:hover {
+  background-color: @hover_strong;
+}
+
+/* Área con scroll sin bordes (createScrollArea) */
+.scroll-area,
+.scroll-area *,
+.scroll-area viewport {
+  border: none;
+  border-width: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+.scroll-area,
+.scroll-area viewport {
+  background: transparent;
+}
+
+/* Buscador (createSearchEntry) */
+.search-entry {
+  background-color: @input_background;
+  color: @text;
+  border: 1px solid @surface_border;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  caret-color: @text;
+  text-shadow: none;
+}
+
+.search-entry:focus {
+  border-color: alpha(@overlay, 0.16);
+}
+
+/* Título de sección (createSectionTitle) */
+.section-title {
+  color: @text_muted;
+  font-size: 12px;
+  font-weight: bold;
+  text-shadow: none;
+}
+
+/* Mensaje cuando una lista está vacía (createEmptyState) */
+.empty-state {
+  color: @text_faint;
+  font-size: 14px;
+  text-shadow: none;
+}
+
+/* Pestañas (ui/tab-bar.ts) */
+.tab-bar--boxed {
+  background-color: alpha(@shade, 0.25);
+  border-radius: 8px;
+  padding: 4px;
+}
+
+.tab {
+  color: @text_muted;
+  font-size: 13px;
+  font-weight: bold;
+  padding: 8px 12px;
+}
+
+.tab:hover {
+  background-color: @hover;
+  color: alpha(@text, 0.9);
+}
+
+.tab--active {
+  background-color: @hover_strong;
+  color: @text_strong;
+}

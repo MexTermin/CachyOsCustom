@@ -25,3 +25,4 @@ remote-fs.target
 cachyos-rate-mirrors.timer
 fstrim.timer
 snapper-cleanup.timer
+opensnitchd.service

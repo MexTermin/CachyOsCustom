@@ -1,0 +1,27 @@
+/* Tema "Negro": superficie negra translúcida y el violeta del tema "Violeta" como color de resalte.
+   Cada tema define SOLO esta paleta (mismos nombres); el resto de colores sale de ella en ../theme.css. */
+
+@define-color text #dcd8ee;
+@define-color text_strong #ffffff;
+
+/* Fondo de barra y menús (translúcido con blur, mismo criterio de legibilidad que "Violeta") */
+@define-color surface rgba(17, 13, 37, 0.64);
+@define-color surface_solid rgb(17, 13, 37);
+@define-color surface_border rgba(255, 255, 255, 0.08);
+
+/* Las capas de hover / seleccionado son violetas en vez de blancas: el violeta es el color de resalte */
+@define-color overlay #8f76ff;
+@define-color shade #000000;
+
+/* Acento: el violeta base de "Violeta", más luminoso para que se vea sobre negro */
+@define-color accent #5b3df0;
+
+/* Estados */
+@define-color danger #f04040;
+@define-color warning #f0c040;
+@define-color success #40c050;
+
+/* Números de workspace */
+@define-color workspace rgba(180, 166, 255, 0.65);
+@define-color workspace_hover rgba(143, 118, 255, 0.9);
+@define-color workspace_empty rgba(224, 69, 69, 0.29);

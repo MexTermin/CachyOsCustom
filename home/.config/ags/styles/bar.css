@@ -36,7 +36,7 @@
 }
 
 .menu-btn:hover {
-  background-color: alpha(white, 0.08);
+  background-color: alpha(@overlay, 0.08);
 }
 
 /* Workspaces */
@@ -44,21 +44,21 @@
   padding: 0 6px;
   margin: 0;
   border-radius: 2px;
-  color: rgba(185, 242, 187, 0.6);
+  color: @workspace;
 }
 
 .workspace-btn:hover {
   background-color: @hover;
-  color: rgba(102, 181, 100, 0.6);
+  color: @workspace_hover;
 }
 
 .workspace-btn.active {
   color: @text_strong;
-  background-color: rgba(255, 255, 255, 0.14);
+  background-color: alpha(@overlay, 0.14);
 }
 
 .workspace-btn.empty {
-  color: rgba(224, 69, 69, 0.29);
+  color: @workspace_empty;
 }
 
 .separator {

@@ -1,0 +1,29 @@
+/* Tema "Blanco" (lavanda pastel): fondo lavanda muy claro, texto violeta muy oscuro y resaltes en violeta medio.
+   Todo en la misma familia de color. Cada tema define SOLO esta paleta (mismos nombres); el resto de colores
+   sale de ella en ../theme.css. */
+
+@define-color text #2b1f4a;
+@define-color text_strong #1a1033;
+
+/* Fondo de barra y menús. Con texto oscuro hace falta más opacidad que en los temas oscuros: sobre un fondo
+   de pantalla oscuro, por debajo de ~0.8 el lavanda se agrisa y el texto pierde contraste. */
+@define-color surface rgba(238, 232, 252, 0.86);
+@define-color surface_solid rgb(238, 232, 252);
+@define-color surface_border rgba(123, 97, 215, 0.22);
+
+/* Capas de hover / seleccionado y sombras en la misma familia violeta */
+@define-color overlay #7b61d7;
+@define-color shade #4a3a85;
+
+/* Acento */
+@define-color accent #7b61d7;
+
+/* Estados: tonos suaves que se leen sobre lavanda */
+@define-color danger #c94a5a;
+@define-color warning #a87a10;
+@define-color success #3f8f5a;
+
+/* Números de workspace: con ventanas, al pasar el ratón, vacíos (gris) */
+@define-color workspace rgba(123, 97, 215, 0.85);
+@define-color workspace_hover rgba(90, 64, 190, 1);
+@define-color workspace_empty rgba(120, 114, 138, 0.45);

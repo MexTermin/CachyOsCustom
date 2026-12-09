@@ -3,7 +3,7 @@
    ============================================================ */
 
 .win-close-btn {
-  background-color: rgba(31, 14, 107, 0.45);
+  background-color: alpha(@surface_solid, 0.6);
   background-image: none;
   border: none;
   border-radius: 999px;
@@ -14,7 +14,7 @@
 }
 
 .win-close-btn:hover {
-  background-color: rgba(80, 20, 20, 0.65);
+  background-color: alpha(shade(@danger, 0.4), 0.75);
   background-image: none;
 }
 

@@ -19,7 +19,7 @@
 
 /* "Todas" lleva la línea separadora encima */
 .launcher-popup .section-title.launcher-all-title {
-  border-top: 1px solid alpha(white, 0.25);
+  border-top: 1px solid alpha(@overlay, 0.25);
   margin-top: 6px;
   padding-top: 8px;
 }

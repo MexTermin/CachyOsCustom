@@ -39,9 +39,10 @@ ags/
 │   ├── calendar.ts · powermenu.ts
 │   └── close-button.ts     botón ✕ sobre la ventana activa
 └── styles/                 CSS; index.ts los concatena en orden
-    ├── theme.css           variables de color (@define-color)
+    ├── themes/             un archivo por tema con su paleta base (violeta.css, negro.css, blanco.css)
+    ├── theme.css           colores derivados de la paleta (hover, seleccionado, foco…)
     ├── base.css            clases compartidas (.modal-surface, .ghost-button, .search-entry, …)
-    └── bar · launcher · clipboard · calendar · wallpaper · power · close-button .css
+    └── bar · launcher · clipboard · calendar · wallpaper · power · close-button · quickbar .css
 ```
 
 Dependencias en un solo sentido: `features/` y `bar/` usan `ui/`, `services/` y `lib/`;
@@ -56,7 +57,7 @@ Dependencias en un solo sentido: `features/` y `bar/` usan `ui/`, `services/` y 
 - **Constantes con nombre** arriba de cada archivo en vez de números sueltos (`COLUMNS`, `RECENT_LIMIT`,
   `REFRESH_INTERVAL_MS`…). Las rutas de datos van todas en `lib/paths.ts`.
 - **Comandos externos** siempre por `lib/process.ts` (nunca `Gio.Subprocess` directo).
-- **Estilos**: colores solo como variables de `theme.css` (`@text`, `@surface`, `alpha(@text, 0.6)`…);
+- **Estilos**: colores solo como variables (paleta de `themes/` y derivados de `theme.css`) (`@text`, `@surface`, `alpha(@text, 0.6)`…);
   lo que comparten varios menús va en `base.css`, lo propio de cada uno en su archivo.
 
 ## Menús (modales)
@@ -85,9 +86,28 @@ Para que un menú nuevo tenga **blur**, agregar su `name` a la regla `ags-menus-
 | Launcher | `launcher` | `Super + R` / `Super + D`, botón "Menu" |
 | Insertar (Clipboard / Emoji / GIF) | `clipboard` | `Super + V` |
 | Barra rápida | `quickbar` | `Super + Espacio` |
+| Firewall (OpenSnitch) | app aparte: `ags request -i opensnitch-ags toggle` | `Super + N` (ver `apps/opensnitch-ags`) |
 | Calendario | `calendar` | clic en la fecha |
 | Apagado | `powermenu` | botón ⏻ |
 | Wallpapers | `wallpaper` | botón de imagen |
+
+## Temas de colores
+
+El botón de la paleta (󰏘) en la barra pasa al siguiente tema y, tras el último, vuelve al primero
+(también `ags request theme`). La elección se guarda en `~/.local/state/ags/theme.json` y se avisa a la
+interfaz de OpenSnitch (`apps/opensnitch-ags`, otra instancia de AGS con su propia copia de los temas).
+
+- Cada tema es un archivo en `styles/themes/` que define **solo la paleta base**, con los mismos nombres en
+  todos: `text`, `text_strong`, `surface` (fondo translúcido de barra y menús), `surface_solid`,
+  `surface_border`, `overlay` (color de las capas de hover / seleccionado), `shade`, `accent` (foco y
+  botones principales), `danger`, `warning`, `success` y los tres de los números de workspace.
+- `styles/theme.css` calcula a partir de ella el resto (`hover`, `selected`, `divider`, `focus_ring`…).
+  Los componentes usan esas variables, nunca colores fijos.
+- **Añadir un tema**: copiar un archivo de `themes/`, cambiar sus valores y añadir una línea en `THEMES`
+  (`styles/index.ts`). Para que el firewall lo tenga también: lo mismo en `apps/opensnitch-ags/ui/styles/`.
+- Ojo con `surface`: por debajo de ~0.65 de opacidad el texto deja de leerse sobre ventanas blancas.
+- En los comentarios CSS no escribir `/*` (p. ej. una ruta con comodín): GTK lo toma como comentario anidado
+  y AGS no arranca.
 
 ## Datos del usuario (no van al repo)
 
@@ -97,6 +117,7 @@ Para que un menú nuevo tenga **blur**, agregar su `name` a la regla `ags-menus-
 | `~/.local/state/ags/pinned-apps.json` | apps fijadas en el launcher |
 | `~/.cache/cliphist/pinned.json` | elementos fijados del portapapeles |
 | `~/Pictures/Wallpapers/` | imágenes del selector de wallpapers |
+| `~/.local/state/ags/theme.json` | tema de colores elegido |
 | `~/.local/state/ags/wallpaper.json` y `wallpapers/` | wallpaper elegido, modo de ajuste e imágenes preparadas para cada monitor |
 | `~/Pictures/Images/` | GIFs e imágenes de la pestaña GIF/Image de Super + V |
 
